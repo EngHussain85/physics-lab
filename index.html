@@ -556,7 +556,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,te
   min-height:2.9rem;padding:.7rem 1.5rem;border-radius:.8rem;
   font-family:"Iura",ui-sans-serif,system-ui,sans-serif;
   font-weight:900;font-size:.88rem;line-height:1.3;white-space:nowrap;
-  cursor:pointer;border:1px solid transparent;box-shadow:none;
+  cursor:pointer;border:1px solid transparent;box-shadow:none;text-decoration:none;
   transition:background-color .15s ease,border-color .15s ease,transform .12s ease;
 }
 /* إلكتروني: بانل مسطّح كحلي بحد رقيق سماوي، بدون أي توهج */
@@ -590,6 +590,37 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,te
 .pdf-opt-digital:active{transform:translateY(1px);background:
     repeating-linear-gradient(180deg,rgba(56,189,248,.07) 0 1px,rgba(56,189,248,0) 1px 5px),
     #081726}
+/* قائمة فيديوهات الشرح: لينكات حقيقية + سكرول داخلي */
+.vid-menu{
+  position:absolute;top:calc(100% + .4rem);left:0;right:0;z-index:60;
+  max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  display:flex;flex-direction:column;gap:.1rem;
+  padding:.45rem;border-radius:.9rem;
+  background:#0f172a;border:1px solid rgba(244,63,94,.4);
+  box-shadow:0 18px 40px rgba(2,6,23,.55);
+}
+.vid-menu[hidden]{display:none}
+.vid-item{
+  display:block;padding:.55rem .7rem;border-radius:.6rem;
+  color:#ffe4e6;font-family:"Iura",ui-sans-serif,system-ui,sans-serif;
+  font-weight:800;font-size:.82rem;line-height:1.6;text-decoration:none;
+  direction:rtl;text-align:right;
+}
+.vid-item:hover,.vid-item:focus-visible{background:rgba(244,63,94,.16);color:#fff}
+.vid-item:active{background:rgba(244,63,94,.24)}
+.vid-group{
+  padding:.55rem .7rem .3rem;margin-top:.2rem;direction:rtl;text-align:right;
+  color:#fda4af;font-family:"Iura",ui-sans-serif,system-ui,sans-serif;
+  font-size:.72rem;font-weight:900;letter-spacing:.02em;
+  border-top:1px solid rgba(244,63,94,.2);
+}
+/* نفس القايمة بلون قسم التجارب (سماوي) */
+.exp-menu{border-color:rgba(56,189,248,.4)}
+.exp-menu .vid-item{color:#e0f2fe}
+.exp-menu .vid-item:hover,.exp-menu .vid-item:focus-visible{background:rgba(56,189,248,.16);color:#fff}
+.exp-menu .vid-item:active{background:rgba(56,189,248,.26)}
+.exp-menu .vid-group{color:#7dd3fc;border-top-color:rgba(56,189,248,.2)}
+.exp-menu .vid-item.is-current{background:rgba(56,189,248,.14);color:#fff}
 /* بخط اليد: ورقة مسطرة مسطّحة، بدون أي توهج */
 .pdf-opt-hand{
   color:#12306e;
@@ -646,13 +677,14 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,te
 
         <!-- Experiment Selector Dropdown + Exam Map Button -->
         <div class="flex flex-wrap items-center gap-2 w-full justify-between sm:justify-start"><span id="pmProg" class="pmProg" title="اضغط تشوف أنهي تجارب اتحسبت (٠/٨ مكتملة)" style="cursor: pointer;">🏅 متابعة مستواك</span>
-          <div class="relative flex-1 sm:flex-initial">
+          <div id="expWrap" class="relative flex-1 sm:flex-initial">
             <label for="expSelect" class="sr-only">قائمة التبديل بين التجارب</label>
-            <div aria-hidden="true" class="w-full sm:w-72 bg-slate-900/95 text-white text-xs sm:text-sm font-bold rounded-xl border border-sky-400/50 px-3 py-2.5 pl-8 pr-8 shadow-inner flex items-center justify-between gap-2">
+            <button id="expBtn" type="button" onclick="toggleExpMenu()" aria-expanded="false" aria-controls="expMenu" class="w-full sm:w-72 bg-slate-900/95 text-white text-xs sm:text-sm font-bold rounded-xl border border-sky-400/50 px-3 py-2.5 pl-8 pr-8 shadow-inner flex items-center justify-between gap-2">
               <span><span id="expMenuIco">⚙️</span> قائمة التبديل بين التجارب</span>
               <span class="text-sky-300">▾</span>
-            </div>
-            <select id="expSelect" onchange="selectExperiment(parseInt(this.value))" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+            </button>
+            <div id="expMenu" class="vid-menu exp-menu" hidden></div>
+            <select id="expSelect" onchange="selectExperiment(parseInt(this.value))" tabindex="-1" aria-hidden="true" style="display:none">
               <optgroup label="⚙️ أولاً: معمل الميكانيكا (١ - ٤)">
                 <option value="0" data-b="١. البندول البسيط (Simple Pendulum)">١. البندول البسيط (Simple Pendulum)</option>
                 <option value="1" data-b="٢. الزنبرك والأثقال - قانون هوك (Mass Spring)">٢. الزنبرك والأثقال - قانون هوك (Mass Spring)</option>
@@ -668,12 +700,12 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,te
             </select>
           </div>
 
-          <div class="relative flex-1 sm:flex-initial"><label for="vidSelect" class="sr-only">فيديوهات الشرح لكل تجربة</label><div aria-hidden="true" class="w-full sm:w-72 bg-slate-900/95 text-rose-200 text-xs sm:text-sm font-bold rounded-xl border border-rose-400/50 px-3 py-2.5 pl-8 pr-8 shadow-inner flex items-center justify-between gap-2"><span>🎬 فيديوهات الشرح لكل تجربة</span><span class="text-rose-300">▾</span></div><select id="vidSelect" onchange="if(this.value){window.open(this.value,'_blank','noopener');this.selectedIndex=-1}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"><option value="https://youtu.be/opkwtyioTVQ">📊 شرح استخدام الإكسل</option><optgroup label="⚙️ معمل الميكانيكا"><option value="https://youtu.be/7zqdLAwbfEI?list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG">١. البندول البسيط (Simple Pendulum)</option><option value="https://www.youtube.com/watch?v=7_XSHxeCasQ&amp;list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG&amp;index=2&amp;pp=iAQB">٢. الزنبرك والأثقال - قانون هوك (Mass Spring)</option><option value="https://www.youtube.com/watch?v=hDYkwxv1W0g&amp;list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG&amp;index=3&amp;pp=iAQB">٣. المسار الهوائي (Air Track)</option><option value="https://www.youtube.com/watch?v=d91AjjLNWLA&amp;list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG&amp;index=4&amp;pp=iAQB">٤. معامل اللزوجة لسائل (Viscosity)</option></optgroup><optgroup label="🔥 معمل الحرارة"><option value="https://www.youtube.com/watch?v=BfWTK3mWCXw&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=1&amp;pp=iAQB">٥. الحرارة النوعية لجسم صلب (Specific Heat)</option><option value="https://www.youtube.com/watch?v=-E2c85qwCuU&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=2&amp;pp=iAQB">٦. معامل التمدد الطولي لمعدن (Linear Expansion)</option><option value="https://www.youtube.com/watch?v=5yHbw7pgDFg&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=3&amp;pp=iAQB">٧. تعيين ثابت جول (Joule's Constant)</option><option value="https://www.youtube.com/watch?v=WRvD3a38e-8&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=4&amp;pp=iAQB">٨. قانون بويل - ضغط وحجم الغاز (Boyle's Law)</option></optgroup></select></div>
+          <div id="vidWrap" class="relative flex-1 sm:flex-initial"><button id="vidBtn" type="button" onclick="toggleVidMenu()" aria-expanded="false" aria-controls="vidMenu" class="w-full sm:w-72 bg-slate-900/95 text-rose-200 text-xs sm:text-sm font-bold rounded-xl border border-rose-400/50 px-3 py-2.5 pl-8 pr-8 shadow-inner flex items-center justify-between gap-2"><span>🎬 فيديوهات الشرح لكل تجربة</span><span class="text-rose-300">▾</span></button><div id="vidMenu" class="vid-menu" hidden><a class="vid-item" href="https://youtu.be/opkwtyioTVQ" target="_blank" rel="noopener noreferrer">📊 شرح استخدام الإكسل</a><div class="vid-group">⚙️ معمل الميكانيكا</div><a class="vid-item" href="https://youtu.be/7zqdLAwbfEI?list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG" target="_blank" rel="noopener noreferrer">١. البندول البسيط (Simple Pendulum)</a><a class="vid-item" href="https://www.youtube.com/watch?v=7_XSHxeCasQ&amp;list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG&amp;index=2&amp;pp=iAQB" target="_blank" rel="noopener noreferrer">٢. الزنبرك والأثقال - قانون هوك (Mass Spring)</a><a class="vid-item" href="https://www.youtube.com/watch?v=hDYkwxv1W0g&amp;list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG&amp;index=3&amp;pp=iAQB" target="_blank" rel="noopener noreferrer">٣. المسار الهوائي (Air Track)</a><a class="vid-item" href="https://www.youtube.com/watch?v=d91AjjLNWLA&amp;list=PLLTHHfEx2k_939oIAZbqfRahbpUMLdtSG&amp;index=4&amp;pp=iAQB" target="_blank" rel="noopener noreferrer">٤. معامل اللزوجة لسائل (Viscosity)</a><div class="vid-group">🔥 معمل الحرارة</div><a class="vid-item" href="https://www.youtube.com/watch?v=BfWTK3mWCXw&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=1&amp;pp=iAQB" target="_blank" rel="noopener noreferrer">٥. الحرارة النوعية لجسم صلب (Specific Heat)</a><a class="vid-item" href="https://www.youtube.com/watch?v=-E2c85qwCuU&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=2&amp;pp=iAQB" target="_blank" rel="noopener noreferrer">٦. معامل التمدد الطولي لمعدن (Linear Expansion)</a><a class="vid-item" href="https://www.youtube.com/watch?v=5yHbw7pgDFg&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=3&amp;pp=iAQB" target="_blank" rel="noopener noreferrer">٧. تعيين ثابت جول (Joule's Constant)</a><a class="vid-item" href="https://www.youtube.com/watch?v=WRvD3a38e-8&amp;list=PLLTHHfEx2k_-zCIXhqRD6jtDALLFVXnXD&amp;index=4&amp;pp=iAQB" target="_blank" rel="noopener noreferrer">٨. قانون بويل - ضغط وحجم الغاز (Boyle's Law)</a></div></div>
           <div id="pdfWrap" class="relative shrink-0">
             <button id="pdfBtn" type="button" onclick="togglePdfMenu()" aria-expanded="false" aria-controls="pdfMenu" title="تحميل PDF الشرح لتجارب العملي" class="shrink-0 flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-300 text-xs sm:text-sm font-black leading-tight transition shadow-md"><span>📥 تحميل PDF</span><span class="hidden lg:inline">الشرح</span></button>
             <div id="pdfMenu" class="pdf-menu" hidden>
-              <button type="button" class="pdf-opt pdf-opt-digital" onclick="downloadPdf()" aria-label="PDF إلكتروني"><span class="pdf-tag">PDF</span><span class="pdf-ar">إلكتروني</span></button>
-              <button type="button" class="pdf-opt pdf-opt-hand" onclick="openHandPdf()"><span>PDF بخط اليد</span></button>
+              <a class="pdf-opt pdf-opt-digital" href="https://drive.google.com/uc?export=download&amp;id=1coDBAQ0XTzVsubVQUFk7FkQBKsTCzIUE" target="_blank" rel="noopener noreferrer" aria-label="PDF إلكتروني"><span class="pdf-tag">PDF</span><span class="pdf-ar">إلكتروني</span></a>
+              <a class="pdf-opt pdf-opt-hand" href="https://drive.google.com/uc?export=download&amp;id=1U4J3GfSZ1juGISFjN9pCM_5r4TQqkSKi" target="_blank" rel="noopener noreferrer"><span>PDF بخط اليد</span></a>
             </div>
           </div>
           <button onclick="toggleSummaryModal(true)" class="shrink-0 flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs sm:text-sm font-bold transition shadow-md">
@@ -6956,12 +6988,6 @@ addEventListener('load',()=>{if(typeof st.exp==='number'&&(st.exp>0||st.step>0))
 </script>
 
 <script>
-function downloadPdf(){
-  window.open(LAB_PDF_URL,'_blank','noopener');
-}
-function openHandPdf(){
-  window.open(LAB_PDF_HAND_URL,'_blank','noopener');
-}
 function placePdfMenu(){
   var m=document.getElementById('pdfMenu'),b=document.getElementById('pdfBtn');
   if(!m||!b)return;
@@ -6987,6 +7013,85 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape')togglePdfMenu(false);});
 addEventListener('resize',function(){var m=document.getElementById('pdfMenu');if(m&&!m.hasAttribute('hidden'))placePdfMenu();});
+function sizeVidMenu(){
+  var m=document.getElementById('vidMenu');
+  if(!m||m.hasAttribute('hidden'))return;
+  var top=m.getBoundingClientRect().top;
+  var room=innerHeight-top-12;
+  var cap=Math.round(innerHeight*0.7);
+  m.style.maxHeight=Math.max(160,Math.min(cap,room))+'px';
+}
+function toggleVidMenu(force){
+  var m=document.getElementById('vidMenu'),b=document.getElementById('vidBtn');
+  if(!m||!b)return;
+  var open=(typeof force==='boolean')?force:m.hasAttribute('hidden');
+  if(open){m.removeAttribute('hidden');b.setAttribute('aria-expanded','true');m.scrollTop=0;sizeVidMenu();}
+  else{m.setAttribute('hidden','');b.setAttribute('aria-expanded','false');}
+}
+document.addEventListener('click',function(e){
+  var w=document.getElementById('vidWrap');
+  if(!w||!w.contains(e.target))toggleVidMenu(false);
+  var a=e.target&&e.target.closest?e.target.closest('a.pdf-opt'):null;
+  if(a)togglePdfMenu(false);
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')toggleVidMenu(false);});
+addEventListener('resize',sizeVidMenu);
+(function(){
+  var m=document.getElementById('vidMenu');if(!m)return;
+  m.addEventListener('click',function(e){if(e.target.closest('a.vid-item'))toggleVidMenu(false);});
+})();
+function buildExpMenu(){
+  var m=document.getElementById('expMenu'),sel=document.getElementById('expSelect');
+  if(!m||!sel)return;
+  var cur=parseInt(sel.value||'0',10);if(isNaN(cur))cur=0;
+  function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+  function item(o){
+    var i=parseInt(o.value,10);
+    return '<button type="button" class="vid-item exp-item'+(i===cur?' is-current':'')+'" data-i="'+i+'">'+esc((o.textContent||'').trim())+'</button>';
+  }
+  var html='';
+  Array.prototype.forEach.call(sel.children,function(node){
+    if(node.tagName==='OPTGROUP'){
+      html+='<div class="vid-group">'+esc(node.label)+'</div>';
+      Array.prototype.forEach.call(node.children,function(o){html+=item(o);});
+    }else if(node.tagName==='OPTION'){html+=item(node);}
+  });
+  m.innerHTML=html;
+}
+function sizeExpMenu(){
+  var m=document.getElementById('expMenu');
+  if(!m||m.hasAttribute('hidden'))return;
+  var top=m.getBoundingClientRect().top;
+  var room=innerHeight-top-12;
+  var cap=Math.round(innerHeight*0.7);
+  m.style.maxHeight=Math.max(160,Math.min(cap,room))+'px';
+}
+function toggleExpMenu(force){
+  var m=document.getElementById('expMenu'),b=document.getElementById('expBtn');
+  if(!m||!b)return;
+  var open=(typeof force==='boolean')?force:m.hasAttribute('hidden');
+  if(open){buildExpMenu();m.removeAttribute('hidden');b.setAttribute('aria-expanded','true');m.scrollTop=0;sizeExpMenu();}
+  else{m.setAttribute('hidden','');b.setAttribute('aria-expanded','false');}
+}
+document.addEventListener('click',function(e){
+  var w=document.getElementById('expWrap');
+  if(!w||!w.contains(e.target))toggleExpMenu(false);
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')toggleExpMenu(false);});
+addEventListener('resize',sizeExpMenu);
+(function(){
+  var m=document.getElementById('expMenu');
+  if(!m)return;
+  m.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('button.exp-item'):null;
+    if(!b)return;
+    var i=parseInt(b.getAttribute('data-i'),10);
+    var sel=document.getElementById('expSelect');
+    if(sel)sel.value=String(i);
+    toggleExpMenu(false);
+    if(typeof selectExperiment==='function')selectExperiment(i);
+  });
+})();
 </script>
 
 
