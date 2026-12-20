@@ -1,22 +1,19 @@
-# تجارب الفيزياء العملي للميكانيكا والحرارة
+# Interactive Physics Lab — Mechanics & Heat
 
-An interactive physics lab for first-year students: eight mechanics and heat experiments, each with a step-by-step simulation, a quiz and a downloadable PDF summary.
+A single-page site for first-year students at the Faculty of Computers and Information, Assiut University, preparing for the physics practical exam.
 
-**Live site:** https://physics-lab-heat-mech.hsen-mohamed85.workers.dev/
+**Live:** https://physics-lab-heat-mech.hsen-mohamed85.workers.dev/
 
-## What is in this repository
+## What it does
 
-- `index.html` — the whole app in one file: markup, styles and scripts, with the experiment images embedded.
-- `*.woff2` — the Arabic and Latin webfonts the page uses.
-
-## Note on the source
-
-This repository was rebuilt from the live deployed page on 7 December 2026, so it is a snapshot of what is running rather than the original working folder. The only change from the live copy is that the webfont paths point to the files next to `index.html` instead of `/fonts/`.
+- 8 practical experiments in mechanics and heat, each with a step-by-step explanation
+- A theory test per experiment (10 questions each)
+- A practical simulation where the student takes real readings with a ruler, stopwatch, micrometer and balance, records them in an answer sheet, then works out the result and the error %
+- Constants and laws per experiment, matching the lab sheets and the exam rules
+- Arabic UI, dark theme, works on mobile
 
 ## Built with
 
-HTML, CSS and JavaScript. No frameworks and no build step. Hosted on Cloudflare Workers.
+HTML, CSS and JavaScript in a single file, served from Cloudflare Workers.
 
-## Author
-
-Hussain Mohamed — [github.com/EngHussain85](https://github.com/EngHussain85)
+Content, exam rules, grading rules and design are mine. The implementation was written with AI coding assistants, and I maintain and edit the code myself.
