@@ -410,6 +410,10 @@ body.labmode-open{overflow:hidden}
 .lm-ic{font-size:1.5rem;line-height:1.2;flex:0 0 auto}
 .lm-txt b{display:block;font-size:.95rem;font-weight:900;color:#F1F5F9}
 .lm-txt small{display:block;margin-top:.3rem;font-size:.78rem;color:#94A3B8;line-height:1.8}
+.lm-hl-free{color:#34D399;font-weight:900}
+.lm-hl-guided{color:#38BDF8;font-weight:900}
+html.light .lm-hl-free{color:#047857}
+html.light .lm-hl-guided{color:#0284C7}
 .lm-badge{position:absolute;top:-.55rem;left:.7rem;background:#10B981;color:#020617;font-size:.62rem;font-weight:900;padding:.1rem .45rem;border-radius:.4rem;font-style:normal}
 .lm-foot{margin:.85rem 0 0;font-size:.75rem;color:#94A3B8;text-align:center;line-height:1.8}
 .labmode-btn{padding:.35rem .6rem;border-radius:.6rem;background:#1E293B;border:1px solid #38BDF8;color:#7DD3FC;font-size:.72rem;font-weight:900;cursor:pointer;white-space:nowrap;font-family:inherit}
@@ -2289,8 +2293,8 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
   var NAME = { guided: 'المعمل الموجه', free: 'المعمل الحر' };
   var SHORT = { guided: 'موجه', free: 'حر' };
   var DESC = {
-    guided: 'محاكاة كاملة للتجربة والأدوات، ولكن مع توجيه إجباري لكل خطوة',
-    free: 'محاكاة كاملة للتجربة والأدوات بشكل واقعي بدون أي توجيه'
+    guided: 'محاكاة كاملة للتجربة والأدوات، <span class="lm-hl-guided">ولكن مع توجيه إجباري لكل خطوة</span>',
+    free: 'محاكاة كاملة للتجربة والأدوات <span class="lm-hl-free">بشكل واقعي بدون أي توجيه</span>'
   };
   var ICON = { guided: '🧪', free: '🖐️' };
   var EXP_OF = { pendulum: 0, spring: 1, airtrack: 2, viscosity: 3, specific_heat: 4, expansion: 5, joule: 6, boyle: 7 };
