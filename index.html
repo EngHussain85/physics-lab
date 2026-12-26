@@ -2239,8 +2239,8 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     window.labMode = (m === 'free') ? 'free' : 'guided';
     try { localStorage.setItem(LS, window.labMode); } catch (e) { }
   }
-  var NAME = { guided: 'المعمل خطوة بخطوة', free: 'المعمل الحر' };
-  var SHORT = { guided: 'خطوة بخطوة', free: 'حر' };
+  var NAME = { guided: 'المعمل الموجه', free: 'المعمل الحر' };
+  var SHORT = { guided: 'موجه', free: 'حر' };
   var DESC = {
     guided: 'الطريقة المعتادة: يسجّل القيم ويمشي بالترتيب، والمحاكاة تصحّح معاه',
     free: 'نفس المحاكاة والأدوات من غير ورقة إجابة ولا درجة — يجرّب براحته ويسجّل قراياته'
@@ -2913,8 +2913,8 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
       var stg = document.getElementById('visualStage');
       var sp = stg ? stg.querySelectorAll('span') : [];
       for (var si = 0; si < sp.length; si++) {
-        if (/وضع التفاعل الحر|بخطوات موجّهة|حر$/.test(sp[si].textContent) && sp[si].children.length === 0) {
-          sp[si].textContent = window.labIsFree() ? 'حر' : 'بخطوات موجّهة';
+        if (/وضع التفاعل الحر|بخطوات موجّهة|موجه|حر$/.test(sp[si].textContent) && sp[si].children.length === 0) {
+          sp[si].textContent = window.labIsFree() ? 'حر' : 'موجه';
         }
       }
     } catch (eB) { }
@@ -3130,7 +3130,7 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     card.id = 'labResumeCard';
     card.setAttribute('dir', 'rtl');
     card.innerHTML = '<div class="lrc-in"><span class="lrc-ic">▶️</span>' +
-      '<span class="lrc-t">رجعناك لـ<b>' + title + '</b>' + (lab ? ' — <b>' + lab + '</b>' : '') + ' <em>(' + (r.mode === 'free' ? 'الوضع الحر' : 'بخطوات موجّهة') + ')</em></span>' +
+      '<span class="lrc-t">رجعناك لـ<b>' + title + '</b>' + (lab ? ' — <b>' + lab + '</b>' : '') + ' <em>(' + (r.mode === 'free' ? 'الوضع الحر' : 'المعمل الموجه') + ')</em></span>' +
       '<span class="lrc-b"><button type="button" id="lrcGo">كمّل</button><button type="button" id="lrcNew">ابدأ من جديد</button></span></div>';
     var hd = document.querySelector('header');
     if (hd && hd.parentNode) hd.parentNode.insertBefore(card, hd.nextSibling); else document.body.insertBefore(card, document.body.firstChild);
@@ -8511,7 +8511,7 @@ const bg=$('pmBg');['π','g','λ','Δ','T²','F=ma','α','Q','ω','√','∑','�
     { target:'#expWrap', title:'١. قائمة التبديل بين التجارب الـ ٨', desc:'من هنا تقدر تتنقل في أي وقت بين تجارب معمل الميكانيكا (١–٤) ومعمل الحرارة (٥–٨) وتابع تقدمك في كل تجربة.' },
     { target:'#stepperContainer', title:'٢. شريط خطوات التجربة', desc:'كل تجربة مقسّمة لمراحل واضحة: الأهداف والقانون والرموز، خطوات العمل خطوة بخطوة، الجدول والرسم البياني، ثم المعمل العملي.' },
     { target:'#visualCardContainer', title:'٣. منصة المحاكاة والشرح التفاعلي', desc:'هنا بتشوف الأجهزة بتتحرك قدّامك في الشرح، وفي المعمل العملي بتسحب الأدوات وتقيس بنفسك بالماوس أو اللمس مع سماحية قياس واقعية.' },
-    { target:'#examModeBar', title:'٤. الاختبار النظري والعملي (الموجّه والحر)', desc:'اختبر نفسك في ترتيب الخطوات والأسئلة النظرية، أو ادخل المعمل العملي واختر بين «المعمل خطوة بخطوة» و«المعمل الحر» — وجوّه المعمل هتلاقي زر «💡 التلميحات» و«📄 القوانين» وقت ما تحتاجهم.' },
+    { target:'#examModeBar', title:'٤. الاختبار النظري والعملي (الموجه والحر)', desc:'اختبر نفسك في ترتيب الخطوات والأسئلة النظرية، أو ادخل المعمل العملي واختر بين «المعمل الموجه» و«المعمل الحر» — وجوّه المعمل هتلاقي زر «💡 التلميحات» و«📄 القوانين» وقت ما تحتاجهم.' },
     { target:'#hdrControlsRow', title:'٥. الموارد، متابعة مستواك، وسحب ورقة عشوائية', desc:'من الشريط ده هتلاقي متابعة نجومك ومراجعة أخطائك، فيديوهات الشرح (شاملة شرح الإكسل)، تحميل الـ PDF، خريطة الامتحان، وسحب ورقة امتحان عشوائية للتدريب بوقت محدد.' },
     { target:'#pmTools', title:'٦. شريط الأدوات السريع', desc:'دايمًا تحت إيدك: تبديل الوضع الفاتح/الداكن، التحكم في الصوت، الآلة الحاسبة العلمية المدمجة، مفتاح التحويلات، وإعادة «شرح الموقع» في أي وقت.' }
   ];
@@ -8589,7 +8589,7 @@ const bg=$('pmBg');['π','g','λ','Δ','T²','F=ma','α','Q','ω','√','∑','�
         +'<div class="sp-feat"><b>📖 الشرح التفاعلي</b><small>خطوات العمل والقوانين والرموز والرسومات المتحركة لكل تجربة.</small></div>'
         +'<div class="sp-feat"><b>🧪 أدوات المعمل</b><small>آلة حاسبة علمية مدمجة، تحويلات، فيديوهات شرح وPDF، وسحب ورقة عشوائية.</small></div>'
         +'<div class="sp-feat"><b>📝 الاختبار النظري</b><small>اختبار ترتيب الخطوات + ١٠ أسئلة نظرية بوقت محدد ومراجعة أخطائك.</small></div>'
-        +'<div class="sp-feat"><b>🎮 المعمل العملي</b><small>محاكاة حية بوضعين: المعمل خطوة بخطوة والمعمل الحر بسماحية قياس واقعية.</small></div>'
+        +'<div class="sp-feat"><b>🎮 المعمل العملي</b><small>محاكاة حية بوضعين: المعمل الموجه والمعمل الحر بسماحية قياس واقعية.</small></div>'
         +'</div>'
         +'<div class="sp-dua">المشروع بالكامل عملٌ فرديٌّ من تصميم وتنفيذ باشمهندس حسين محمد<br>متمنيًا أن يكون سببًا في دعائكم له ولوالديه ♡.<span class="sp-since">This project Since 2026 / 12 / 3</span></div>'
         +(r>0?'<div id="spLockBar" class="sp-lock-bar">⏳ اقرأ التعليمات — يفتح خلال <span id="spSec">'+A(r)+'</span> ثوانٍ</div>':'<div id="spLockBar" class="sp-lock-bar ready">✅ يمكنك الآن البدء أو المتابعة</div>')
