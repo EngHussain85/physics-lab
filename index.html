@@ -433,6 +433,7 @@ html.light .lm-hl-guided{color:#0284C7}
 .lf-v.bad{color:#FB7185}
 .lf-v.warn{color:#FBBF24}
 #sidePanelCol .lf-field .shx-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.4rem;align-items:center}
+#sidePanelCol .lf-field .shx-form.has-x10{grid-template-columns:minmax(0,1fr) auto auto auto}
 #sidePanelCol .lf-field .shx-form label{grid-column:1 / -1;margin-bottom:-.05rem}
 #sidePanelCol .lf-field .shx-form input{grid-column:1;width:100%;min-width:0}
 .lf-msg{display:inline-block;border-radius:999px;padding:1px 9px;font-weight:900;line-height:1.6;border:1px solid transparent}
@@ -823,6 +824,16 @@ header.sticky{position:static;top:auto}
 /* ===== Free Lab extra polish ===== */
 .lf-x10{display:inline-flex;align-items:center;padding:.35rem .45rem;border-radius:.55rem;background:#172554;border:1px solid #38bdf866;color:#7dd3fc;font-weight:900;font-size:.78rem;direction:ltr;white-space:nowrap}
 .lf-rec-val{display:inline-block;margin-inline-start:.35rem;font-size:.7rem;font-weight:800;color:#7dd3fc;direction:ltr}
+.lf-gt-cnt{display:inline-block;margin-inline-start:.4rem;padding:.05rem .45rem;border-radius:999px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);color:#7dd3fc;font-size:.66rem;font-weight:800;vertical-align:middle}
+.lf-done{margin:.45rem 0 .6rem;padding:.7rem .8rem;border-radius:.85rem;background:linear-gradient(135deg,rgba(16,185,129,.18),rgba(14,165,233,.14));border:1.5px solid rgba(52,211,153,.55);text-align:center}
+.lf-done h4{margin:0 0 .25rem;font-size:.92rem;font-weight:900;color:#34d399}
+.lf-done p{margin:0 0 .45rem;font-size:.76rem;color:#e2e8f0;font-weight:700;line-height:1.8}
+.lf-done button{padding:.42rem .9rem;border-radius:.65rem;border:1px solid #38bdf8;background:#0284c7;color:#fff;font-weight:900;font-size:.78rem;cursor:pointer}
+html.light .lf-done{background:linear-gradient(135deg,#ecfdf5,#e0f2fe);border-color:#10b981}
+html.light .lf-done h4{color:#047857}
+html.light .lf-done p{color:#0f172a}
+html.light .lf-gt-cnt{background:#e0f2fe;border-color:#7dd3fc;color:#0369a1}
+html.light .lf-rec-val{color:#0284c7}
 
 /* ===== Site Footer (from Golden Exams, Dark & Light Mode) ===== */
 .site-foot{margin:12px auto 0;max-width:760px;width:100%;padding:20px 16px calc(5.25rem + env(safe-area-inset-bottom,0));border-top:1px solid rgba(56,189,248,.18);text-align:center;color:#94a3b8;font-size:12.5px;line-height:1.9;position:relative;z-index:2}
@@ -1578,8 +1589,13 @@ function labPrecMsg(I, s, v, e) {
     }
 function labStepLevel(I, v, e, s) {
       if (I.prec) {
-        if (labRoundVal(v, e)) return 2;
-        if ((I.alt ? I.alt(s) : []).some(a => labRoundVal(v, a))) return 2;
+        const alts = I.alt ? (I.alt(s) || []).filter(isFinite) : [];
+        if (labRoundVal(v, e) || alts.some(a => labRoundVal(v, a))) return 2;
+        if (isFinite(v) && isFinite(e) && e !== 0) {
+          const bestRel = Math.min(Math.abs(v - e) / Math.abs(e), ...alts.map(a => a !== 0 ? Math.abs(v - a) / Math.abs(a) : Infinity));
+          if (bestRel <= 0.015) return 2;
+          if (bestRel <= 0.04) return 1;
+        }
         return 0;
       }
       const tol = typeof I.tol === 'function' ? I.tol(e) : I.tol;
@@ -2392,8 +2408,8 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
   function sheetOf(d, s) { return d.sheet ? d.sheet(s) : null; }
   function metaOf(d, s, k) {
     var sh = sheetOf(d, s), out = null;
-    if (sh) { for (var i = 0; i < sh.length; i++) { if (sh[i][0] === k) { out = { label: sh[i][1], unit: sh[i][2], dec: sh[i][3] }; break; } } }
-    if (!out && d.labels && d.labels[k]) out = { label: d.labels[k][0], unit: d.labels[k][1], dec: d.labels[k][2] };
+    if (d.labels && d.labels[k]) out = { label: d.labels[k][0], unit: d.labels[k][1], dec: d.labels[k][2] };
+    if (!out && sh) { for (var i = 0; i < sh.length; i++) { if (sh[i][0] === k) { out = { label: sh[i][1], unit: sh[i][2], dec: sh[i][3] }; break; } } }
     if (!out) out = { label: k, unit: '', dec: 2 };
     return out;
   }
@@ -2417,7 +2433,7 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     return null;
   }
 
-  /* ---------------- جدول التجارب ---------------- */
+  /* ---------------- جدول التجارب (المعمل الحر: كل الخانات متاحة من البداية + سماحية واسعة) ---------------- */
   var FREE = {};
 
   FREE[0] = {
@@ -2426,31 +2442,59 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     lists: function () { return [PD_READ, PD_GRAPH]; },
     sheet: function () { return PD_SHEET; },
     units: function () { return PD_UNITS; },
+    labels: {
+      L: ['L (cm)', 'cm', 1], Lm: ['L (m)', 'm', 2], t10: ['10T (s)', 's', 2],
+      T: ['T (s)', 's', 3], T2: ['T² (s²)', 's²', 3],
+      slope: ['Slope', 's²/m', 3], g: ['g', 'm/s²', 2], errPct: ['نسبة الخطأ', '%', 1]
+    },
     groups: function (s) {
+      var cnt = (s.tab || []).length;
       return [
-        { t: '📏 القراءات', keys: ['L', 'Lm', 't10', 'T', 'T2'], show: s.ph === 0 },
+        { t: '📏 القراءات', cnt: cnt + ' / ' + PD.targets.length, keys: ['L', 'Lm', 't10', 'T', 'T2'], show: true },
         {
-          t: '📈 الرسم والحسابات', keys: ['slope', 'g', 'errPct'], show: true, ready: (s.tab || []).length >= PD.targets.length,
+          t: '📈 الرسم والحسابات', cnt: cnt >= 2 ? 'جاهز للرسم' : 'سجّل قراءتين للرسم', keys: ['slope', 'g', 'errPct'], show: true,
           buttons: [{ label: '📊 ارسم العلاقة في Excel', fn: 'pdPlot()' }, { label: '📈 أضف خط الاتجاه والمعادلة', fn: 'pdTrend()' }]
         }
       ];
     },
     row: { keys: ['L', 'Lm', 't10', 'T', 'T2'], done: function (s) { return pdAfterRead(s); } },
     rerender: function () { pdPanel(); },
-    strictRound: true,
-    raw: ['L','t10'],
-    lim: { L:[0.1,1000,'الطول ما ينفعش يكون'], Lm:[0.001,10,'الطول ما ينفعش يكون'], t10:[0.05,7200,'الزمن ما ينفعش يكون'], T:[0.005,720,'الزمن ما ينفعش يكون'], T2:[1e-5,5e5,'مربع الزمن ما ينفعش يكون'], slope:[1e-9,1e5,'الميل ما ينفعش يكون'], g:[0.05,200,'عجلة الجاذبية ما ينفعش تكون'], errPct:[0,1e5,'نسبة الخطأ ما ينفعش تكون'] },
+    raw: ['L', 't10'],
+    lim: { L: [0.1, 1000, 'الطول ما ينفعش يكون'], Lm: [0.001, 10, 'الطول ما ينفعش يكون'], t10: [0.05, 7200, 'الزمن ما ينفعش يكون'], T: [0.005, 720, 'الزمن ما ينفعش يكون'], T2: [1e-5, 5e5, 'مربع الزمن ما ينفعش يكون'], slope: [1e-9, 1e5, 'الميل ما ينفعش يكون'], g: [0.05, 200, 'عجلة الجاذبية ما ينفعش تكون'], errPct: [0, 1e5, 'نسبة الخطأ ما ينفعش تكون'] },
     expected: function (s, k) {
-      if (k === 'errPct') { var g = 4 * Math.PI * Math.PI / s.rec.slope; return Math.abs(g - 9.8) / 9.8 * 100; }
-    },
-    level: function (s, k, v, e) {
+      var Lcm = isFinite(s.rec.L) ? s.rec.L : s.L;
+      if (k === 'L') return s.L;
+      if (k === 'Lm') return isFinite(Lcm) ? Lcm / 100 : NaN;
+      if (k === 't10') return (s.sw && s.sw.time > 0) ? s.sw.time : (isFinite(Lcm) ? 10 * 2 * Math.PI * Math.sqrt((Lcm / 100) / PD.g) : NaN);
+      if (k === 'T') {
+        var t10 = isFinite(s.rec.t10) ? s.rec.t10 : (s.sw && s.sw.time > 0 ? s.sw.time : NaN);
+        return isFinite(t10) ? t10 / 10 : (isFinite(Lcm) ? 2 * Math.PI * Math.sqrt((Lcm / 100) / PD.g) : NaN);
+      }
+      if (k === 'T2') {
+        var T = isFinite(s.rec.T) ? s.rec.T : (isFinite(s.rec.t10) ? s.rec.t10 / 10 : NaN);
+        return isFinite(T) ? T * T : (isFinite(Lcm) ? 4 * Math.PI * Math.PI * (Lcm / 100) / PD.g : NaN);
+      }
+      if (k === 'slope') return (s.tab && s.tab.length >= 2) ? pdFit(s.tab).a : NaN;
+      if (k === 'g') {
+        var sl = isFinite(s.rec.slope) && s.rec.slope > 0 ? s.rec.slope : ((s.tab && s.tab.length >= 2 && pdFit(s.tab).a > 0) ? pdFit(s.tab).a : NaN);
+        return isFinite(sl) ? 4 * Math.PI * Math.PI / sl : PD.g;
+      }
       if (k === 'errPct') {
-        if (!isFinite(s.rec.g)) return -1;
-        var g = 4 * Math.PI * Math.PI / s.rec.slope, got = Math.abs(s.rec.g - 9.8) / 9.8 * 100;
-        return labLevel(v, e, Math.max(0.06, Math.abs(e - got) + 0.05), null, 0, 0);
+        var gv = isFinite(s.rec.g) ? s.rec.g : (isFinite(s.rec.slope) && s.rec.slope > 0 ? 4 * Math.PI * Math.PI / s.rec.slope : NaN);
+        return isFinite(gv) ? Math.abs(gv - PD.g) / PD.g * 100 : NaN;
       }
     },
-    final: { key: 'errPct', fn: function (s) { pdFinish(s); } }
+    isDone: function (s) { return s.ph === 2; },
+    doneText: function (s) { return 'g = ' + (isFinite(s.rec.g) ? s.rec.g.toFixed(2) : '—') + ' m/s² • نسبة الخطأ: ' + (isFinite(s.rec.errPct) ? s.rec.errPct.toFixed(1) : '—') + '%'; },
+    restartFn: 'pdRestart(true)',
+    final: {
+      key: 'errPct', fn: function (s) {
+        var r = s.rec;
+        s.hist = s.hist || [];
+        s.hist.push({ slope: r.slope || 0, g: r.g || 0, err: r.errPct || 0 });
+        s.ph = 2; s.a = 0;
+      }
+    }
   };
 
   FREE[1] = {
@@ -2459,24 +2503,63 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     lists: function () { return [SP_SETUP, SP_READ, SP_GRAPH]; },
     sheet: function () { return SP_SHEET; },
     units: function () { return SP_UNITS; },
+    labels: {
+      y0: ['y₀ (cm)', 'cm', 1], y: ['y (cm)', 'cm', 1], dy: ['Δy (cm)', 'cm', 1],
+      dym: ['Δy (m)', 'm', 3], mkg: ['m (kg)', 'kg', 3], F: ['F = m·g (N)', 'N', 2],
+      slope: ['Slope', 'N/m', 2], K: ['K', 'N/m', 2]
+    },
     groups: function (s) {
+      var cnt = (s.tab || []).length;
       return [
-        { t: '⚙️ التجهيز: y₀', keys: ['y0'], show: s.ph === 0 },
-        { t: '📏 القراءات', keys: ['y', 'dy', 'dym', 'mkg', 'F'], show: s.ph === 1 },
+        { t: '⚙️ التجهيز: y₀', keys: ['y0'], show: true },
+        { t: '📏 القراءات', cnt: cnt + ' / ' + SP.masses.length, keys: ['y', 'dy', 'dym', 'mkg', 'F'], show: true },
         {
-          t: '📈 الرسم والحسابات', keys: ['slope', 'K'], show: true, ready: (s.tab || []).length >= SP.masses.length,
+          t: '📈 الرسم والحسابات', cnt: cnt >= 2 ? 'جاهز للرسم' : 'سجّل قراءتين للرسم', keys: ['slope', 'K'], show: true,
           buttons: [{ label: '📊 ارسم العلاقة في Excel', fn: 'spPlot()' }, { label: '📈 أضف خط الاتجاه والمعادلة', fn: 'spTrend()' }]
         }
       ];
     },
-    row: { keys: ['y', 'dy', 'dym', 'mkg', 'F'], done: function (s) { return spAfterRead(s); } },
+    row: {
+      keys: ['y', 'dy', 'dym', 'mkg', 'F'],
+      done: function (s) {
+        var r = s.rec;
+        var mG = s.mass_g > 0 ? s.mass_g : Math.round((r.mkg || 0) * 1000);
+        s.tab.push({ m: mG, mkg: r.mkg, y: r.y, dy: r.dy, dym: r.dym, F: r.F });
+        if (mG > 0 && s.used.indexOf(mG) < 0) s.used.push(mG);
+        s.n = s.tab.length;
+        ['y', 'dy', 'dym', 'mkg', 'F'].forEach(function (k) { delete s.rec[k]; delete s.units[k]; });
+        s.mass_g = 0;
+        if (s.n >= SP.masses.length && s.ph < 2) s.ph = 2;
+        return 0;
+      }
+    },
     rerender: function () { spPanel(); },
-    strictRound: true,
-    raw: ['y0','y'],
-    lim: { y0:[-1000,1000,'قراءة المسطرة ما ينفعش تكون'], y:[-1000,1000,'قراءة المسطرة ما ينفعش تكون'], dy:[0,1000,'الاستطالة ما ينفعش تكون'], dym:[0,10,'الاستطالة ما ينفعش تكون'], mkg:[1e-6,100,'الكتلة ما ينفعش تكون'], F:[1e-6,1e4,'القوة ما ينفعش تكون'], slope:[1e-9,1e6,'الميل ما ينفعش يكون'], K:[1e-9,1e6,'ثابت الزنبرك ما ينفعش يكون'] },
+    raw: ['y0', 'y'],
+    lim: { y0: [-1000, 1000, 'قراءة المسطرة ما ينفعش تكون'], y: [-1000, 1000, 'قراءة المسطرة ما ينفعش تكون'], dy: [0, 1000, 'الاستطالة ما ينفعش تكون'], dym: [0, 10, 'الاستطالة ما ينفعش تكون'], mkg: [1e-6, 100, 'الكتلة ما ينفعش تكون'], F: [1e-6, 1e4, 'القوة ما ينفعش تكون'], slope: [1e-9, 1e6, 'الميل ما ينفعش يكون'], K: [1e-9, 1e6, 'ثابت الزنبرك ما ينفعش يكون'] },
+    expected: function (s, k) {
+      var y0 = isFinite(s.rec.y0) ? s.rec.y0 : (isFinite(s.y0) ? s.y0 : SP.y0);
+      var yCur = isFinite(s.rec.y) ? s.rec.y : (typeof spY === 'function' ? spY(s) : NaN);
+      if (k === 'y0') return SP.y0;
+      if (k === 'y') return typeof spY === 'function' ? spY(s) : NaN;
+      if (k === 'dy') return (isFinite(yCur) && isFinite(y0)) ? Math.abs(yCur - y0) : NaN;
+      if (k === 'dym') {
+        var dy = isFinite(s.rec.dy) ? s.rec.dy : ((isFinite(yCur) && isFinite(y0)) ? Math.abs(yCur - y0) : NaN);
+        return isFinite(dy) ? dy / 100 : NaN;
+      }
+      if (k === 'mkg') return s.mass_g > 0 ? s.mass_g / 1000 : NaN;
+      if (k === 'F') {
+        var m = isFinite(s.rec.mkg) ? s.rec.mkg : (s.mass_g > 0 ? s.mass_g / 1000 : NaN);
+        return isFinite(m) ? m * SP.g : NaN;
+      }
+      if (k === 'slope') return (s.tab && s.tab.length >= 2) ? spFit(s.tab).a : NaN;
+      if (k === 'K') return isFinite(s.rec.slope) ? s.rec.slope : ((s.tab && s.tab.length >= 2) ? spFit(s.tab).a : NaN);
+    },
+    isDone: function (s) { return s.ph === 3; },
+    doneText: function (s) { return 'K = ' + (isFinite(s.rec.K) ? s.rec.K.toFixed(2) : '—') + ' N/m'; },
+    restartFn: 'spRestart(true)',
     final: { key: 'K', fn: function (s) { spFinish(s); } },
     onStore: function (s, k) {
-      if (k === 'y0') { var A = stepOf(FREE[1], 'y0'); if (A && A.in.after) { s.a = A.in.after(s); } }
+      if (k === 'y0') { s.y0 = s.rec.y0; if (s.ph === 0) s.ph = 1; }
     }
   };
 
@@ -2486,20 +2569,45 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     lists: function () { return [AIR_READ, AIR_GRAPH]; },
     sheet: function () { return AIR_SHEET; },
     units: function () { return AIR_UNITS; },
+    labels: {
+      h: ['h (m)', 'm', 3], t: ['t (s)', 's', 4], V: ['V (m/s)', 'm/s', 3], V2: ['V² (m²/s²)', 'm²/s²', 3],
+      slope: ['Slope', 'm/s²', 3], g: ['g', 'm/s²', 2], errPct: ['نسبة الخطأ', '%', 1]
+    },
     groups: function (s) {
+      var cnt = (s.tab || []).length;
       return [
-        { t: '📏 القراءات', keys: ['h', 't', 'V', 'V2'], show: s.ph === 0 },
+        { t: '📏 القراءات', cnt: cnt + ' / ' + AIR_N, keys: ['h', 't', 'V', 'V2'], show: true },
         {
-          t: '📈 الرسم والحسابات', keys: ['slope', 'g', 'errPct'], show: true, ready: (s.tab || []).length >= AIR_N,
+          t: '📈 الرسم والحسابات', cnt: cnt >= 2 ? 'جاهز للرسم' : 'سجّل قراءتين للرسم', keys: ['slope', 'g', 'errPct'], show: true,
           buttons: [{ label: '📊 ارسم العلاقة في Excel', fn: 'airPlot()' }, { label: '📈 أضف خط الاتجاه والمعادلة', fn: 'airTrend()' }]
         }
       ];
     },
     row: { keys: ['h', 't', 'V', 'V2'], done: function (s) { return airAfterRead(s); } },
     rerender: function () { airPanel(); },
-    strictRound: true,
     raw: ['t'],
-    lim: { h:[1e-6,100,'الارتفاع ما ينفعش يكون'], t:[1e-6,3600,'الزمن ما ينفعش يكون'], V:[1e-12,1e5,'السرعة ما ينفعش تكون'], V2:[1e-18,1e9,'مربع السرعة ما ينفعش يكون'], slope:[1e-9,1e6,'الميل ما ينفعش يكون'], g:[0.05,200,'عجلة الجاذبية ما ينفعش تكون'], errPct:[0,1e5,'نسبة الخطأ ما ينفعش تكون'] },
+    lim: { h: [1e-6, 100, 'الارتفاع ما ينفعش يكون'], t: [1e-6, 3600, 'الزمن ما ينفعش يكون'], V: [1e-12, 1e5, 'السرعة ما ينفعش تكون'], V2: [1e-18, 1e9, 'مربع السرعة ما ينفعش يكون'], slope: [1e-9, 1e6, 'الميل ما ينفعش يكون'], g: [0.05, 200, 'عجلة الجاذبية ما ينفعش تكون'], errPct: [0, 1e5, 'نسبة الخطأ ما ينفعش تكون'] },
+    expected: function (s, k) {
+      if (k === 'h') return s.current ? s.current.h_mm / 1000 : (s.h_mm > 0 ? s.h_mm / 1000 : NaN);
+      if (k === 't') return s.current ? s.current.t : (s.lastT > 0 ? s.lastT : NaN);
+      if (k === 'V') {
+        var tv = isFinite(s.rec.t) && s.rec.t > 0 ? s.rec.t : (s.current ? s.current.t : (s.lastT > 0 ? s.lastT : NaN));
+        return isFinite(tv) && tv > 0 ? AIR.flag_m / tv : NaN;
+      }
+      if (k === 'V2') return isFinite(s.rec.V) ? s.rec.V * s.rec.V : NaN;
+      if (k === 'slope') return (s.tab && s.tab.length >= 2) ? airFit(s.tab).a : NaN;
+      if (k === 'g') {
+        var sl = isFinite(s.rec.slope) ? s.rec.slope : ((s.tab && s.tab.length >= 2) ? airFit(s.tab).a : NaN);
+        return isFinite(sl) ? sl * AIR.L_m / 2 : NaN;
+      }
+      if (k === 'errPct') {
+        var gv = isFinite(s.rec.g) ? s.rec.g : NaN;
+        return isFinite(gv) ? Math.abs(gv - AIR.g) / AIR.g * 100 : NaN;
+      }
+    },
+    isDone: function (s) { return s.ph === 2; },
+    doneText: function (s) { return 'g = ' + (isFinite(s.rec.g) ? s.rec.g.toFixed(2) : '—') + ' m/s² • نسبة الخطأ: ' + (isFinite(s.rec.errPct) ? s.rec.errPct.toFixed(1) : '—') + '%'; },
+    restartFn: 'airRestart(true)',
     final: { key: 'errPct', fn: function (s) { airFinish(s); } }
   };
 
@@ -2508,16 +2616,17 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     state: function () { return sbState.viscosity; },
     lists: function () { return [VISC_STEPS]; },
     labels: {
-      e0: ['e₀', 'mm', 2], R: ['R', 'mm', 2], d: ['d', 'mm', 2], r: ['r', 'mm', 3], r2: ['r²', 'm²', 9],
-      t: ['t', 's', 2], V: ['V', 'm/s', 5], slope: ['الميل Slope', 'm⁻¹·s⁻¹', 1], mu: ['μ', 'Pa·s', 4]
+      e0: ['e₀ (mm)', 'mm', 2], R: ['R (mm)', 'mm', 2], d: ['d (mm)', 'mm', 2], r: ['r (mm)', 'mm', 3], r2: ['r² (m²)', 'm²', 9],
+      t: ['t (s)', 's', 2], V: ['V (m/s)', 'm/s', 5], slope: ['Slope', 'm⁻¹·s⁻¹', 1], mu: ['μ', 'Pa·s', 4]
     },
     units: function () { return VISC_UNITS; },
     groups: function (s) {
+      var cnt = (s.tab || []).length;
       return [
         { t: '🎯 خطأ الصفر', keys: ['e0'], show: true },
-        { t: '🔵 قراءة الكورة', keys: ['R', 'd', 'r', 'r2', 't', 'V'], show: (s.a || 0) < 13 },
+        { t: '🔵 قراءة الكورة', cnt: cnt + ' / 3+', keys: ['R', 'd', 'r', 'r2', 't', 'V'], show: true },
         {
-          t: '📈 الرسم والحسابات', keys: ['slope', 'mu'], show: true, ready: (s.tab || []).length >= 3,
+          t: '📈 الرسم والحسابات', cnt: cnt >= 2 ? 'جاهز للرسم' : 'سجّل كورتين للرسم', keys: ['slope', 'mu'], show: true,
           buttons: [{ label: '📊 ارسم العلاقة في Excel', fn: 'viscPlot()' }, { label: '📈 أضف خط الاتجاه والمعادلة', fn: 'viscTrend()' }]
         }
       ];
@@ -2525,16 +2634,42 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     row: {
       keys: ['R', 'd', 'r', 'r2', 't', 'V'],
       done: function (s) {
-        var A = stepOf(FREE[3], 'V');
-        return A && A.in.after ? A.in.after(s) : 0;
+        var r = s.rec;
+        s.tab.push({ e0: isFinite(r.e0) ? r.e0 : s.e0, R: r.R, d: r.d, r: r.r, t: r.t, r2: r.r2, V: r.V });
+        ['R', 'd', 'r', 'r2', 't', 'V'].forEach(function (k) { delete s.rec[k]; delete s.units[k]; });
+        s.landed = false; s.cur = null;
+        if (typeof viscResetTimer === 'function') viscResetTimer();
+        return s.tab.length >= 3 ? 13 : 2;
       }
     },
     rerender: function () { viscPanel(); },
-    strictRound: true,
-    raw: ['e0','R','d','t'],
-    lim: { e0:[-100,100,'الخطأ الصفري ما ينفعش يكون'], R:[1e-6,1000,'نصف القطر ما ينفعش يكون'], d:[1e-6,1000,'القطر ما ينفعش يكون'], r:[1e-9,1000,'نصف القطر ما ينفعش يكون'], r2:[1e-18,1e6,'مربع نصف القطر ما ينفعش يكون'], t:[1e-6,3600,'الزمن ما ينفعش يكون'], V:[1e-12,1e5,'السرعة ما ينفعش تكون'], slope:[1e-9,1e6,'الميل ما ينفعش يكون'], mu:[1e-9,1e6,'معامل اللزوجة ما ينفعش يكون'] },
+    raw: ['e0', 'R', 'd', 't'],
+    lim: { e0: [-100, 100, 'الخطأ الصفري ما ينفعش يكون'], R: [1e-6, 1000, 'قراءة الميكرومتر ما ينفعش تكون'], d: [1e-6, 1000, 'القطر ما ينفعش يكون'], r: [1e-9, 1000, 'نصف القطر ما ينفعش يكون'], r2: [1e-18, 1e6, 'مربع نصف القطر ما ينفعش يكون'], t: [1e-6, 3600, 'الزمن ما ينفعش يكون'], V: [1e-12, 1e5, 'السرعة ما ينفعش تكون'], slope: [1e-9, 1e8, 'الميل ما ينفعش يكون'], mu: [1e-9, 1e6, 'معامل اللزوجة ما ينفعش يكون'] },
+    expected: function (s, k) {
+      if (k === 'e0') return s.e0;
+      if (k === 'R') {
+        var b = (s.cur !== null && s.bowl[s.cur]) ? s.bowl[s.cur] : ((s.jaw !== null && s.bowl[s.jaw]) ? s.bowl[s.jaw] : null);
+        return b ? viscD(b) + s.e0 : NaN;
+      }
+      if (k === 'd') return isFinite(s.rec.R) ? s.rec.R - (isFinite(s.rec.e0) ? s.rec.e0 : s.e0) : NaN;
+      if (k === 'r') return isFinite(s.rec.d) ? s.rec.d / 2 : NaN;
+      if (k === 'r2') return isFinite(s.rec.r) ? Math.pow(s.rec.r * 1e-3, 2) : NaN;
+      if (k === 't') return s.time_s > 0 ? s.time_s : NaN;
+      if (k === 'V') {
+        var tv = isFinite(s.rec.t) && s.rec.t > 0 ? s.rec.t : (s.time_s > 0 ? s.time_s : NaN);
+        return isFinite(tv) && tv > 0 ? 0.5 / tv : NaN;
+      }
+      if (k === 'slope') return (s.tab && s.tab.length >= 2) ? viscReg(s.tab).a : NaN;
+      if (k === 'mu') {
+        var sl = isFinite(s.rec.slope) && s.rec.slope > 0 ? s.rec.slope : ((s.tab && s.tab.length >= 2 && viscReg(s.tab).a > 0) ? viscReg(s.tab).a : NaN);
+        return isFinite(sl) ? 2 * VISC.g * (VISC.rhoS - VISC.rhoL) / (9 * sl) : NaN;
+      }
+    },
     unitFor: function (s, k) { var A = stepOf(FREE[3], k); return A && A.in && A.in.u ? A.in.u : null; },
-    final: { key: 'mu', fn: function (s) { s.a = (s.a || 0) + 1; } }
+    isDone: function (s) { return (s.a || 0) >= VISC_STEPS.length; },
+    doneText: function (s) { return 'μ = ' + (isFinite(s.rec.mu) ? s.rec.mu.toFixed(4) : '—') + ' Pa·s'; },
+    restartFn: 'viscRestart(true)',
+    final: { key: 'mu', fn: function (s) { s.a = VISC_STEPS.length; } }
   };
 
   FREE[4] = {
@@ -2545,21 +2680,43 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     units: function () { return SH_UNITS; },
     groups: function (s) {
       return [
-        { t: '📏 القراءات والحسابات', keys: ['mc', 'mtot', 'mv', 'Ti', 'Tm', 'Tf', 'mtot2', 'mm', 'Cm', 'errPct'], show: true }
+        { t: '⚖️ الكتل ودرجات الحرارة', keys: ['mc', 'mtot', 'mv', 'Ti', 'Tm', 'Tf', 'mtot2', 'mm'], show: true },
+        { t: '🧮 الحسابات النهائية', keys: ['Cm', 'errPct'], show: true }
       ];
     },
     rerender: function () { shPanel(); },
-    strictRound: true,
-    raw: ['mc','mtot','Ti','Tm','Tf','mtot2'],
-    lim: { mc:[1e-6,1e4,'الكتلة ما ينفعش تكون'], mtot:[1e-6,1e4,'الكتلة ما ينفعش تكون'], mv:[1e-6,1e4,'الكتلة ما ينفعش تكون'], mm:[1e-6,1e4,'الكتلة ما ينفعش تكون'], mtot2:[1e-6,1e4,'الكتلة ما ينفعش تكون'], Ti:[-300,2000,'الحرارة ما ينفعش تكون'], Tm:[-300,2000,'الحرارة ما ينفعش تكون'], Tf:[-300,2000,'الحرارة ما ينفعش تكون'], Cm:[1e-6,1e6,'الحرارة النوعية ما ينفعش تكون'], errPct:[0,1e5,'نسبة الخطأ ما ينفعش تكون'] },
+    raw: ['mc', 'mtot', 'Ti', 'Tm', 'Tf', 'mtot2'],
+    lim: { mc: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], mtot: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], mv: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], mm: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], mtot2: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], Ti: [-300, 2000, 'الحرارة ما ينفعش تكون'], Tm: [-300, 2000, 'الحرارة ما ينفعش تكون'], Tf: [-300, 2000, 'الحرارة ما ينفعش تكون'], Cm: [1e-6, 1e6, 'الحرارة النوعية ما ينفعش تكون'], errPct: [0, 1e5, 'نسبة الخطأ ما ينفعش تكون'] },
+    expected: function (s, k) {
+      var r = s.rec, met = SH.metals[s.metal] || SH.metals.Cu;
+      if (k === 'mc') return SH.mc;
+      if (k === 'mtot') return s.water > 0 ? shR2(SH.mc + s.water) : NaN;
+      if (k === 'mv') return (isFinite(r.mtot) && isFinite(r.mc)) ? r.mtot - r.mc : (s.water > 0 ? s.water : NaN);
+      if (k === 'Ti') return s.Ti;
+      if (k === 'Tm') return s.metalT > 40 ? s.metalT : SH.Tm;
+      if (k === 'Tf') return s.submerged ? (typeof shTf === 'function' ? shTf(s) : s.tempWater) : NaN;
+      if (k === 'mtot2') return s.water > 0 ? shR2(SH.mc + s.water + met.m) : NaN;
+      if (k === 'mm') return (isFinite(r.mtot2) && isFinite(r.mtot)) ? r.mtot2 - r.mtot : met.m;
+      if (k === 'Cm') {
+        if (isFinite(r.mc) && isFinite(r.mv) && isFinite(r.mm) && isFinite(r.Ti) && isFinite(r.Tm) && isFinite(r.Tf) && r.mm > 0 && Math.abs(r.Tm - r.Tf) > 0.01) {
+          return (r.mv * SH.Cv + r.mc * SH.Cc) * (r.Tf - r.Ti) / (r.mm * (r.Tm - r.Tf));
+        }
+        return met.c;
+      }
+      if (k === 'errPct') return isFinite(r.Cm) ? Math.abs(r.Cm - met.c) / met.c * 100 : NaN;
+    },
+    isDone: function (s) { return (s.a || 0) >= SH_STEPS.length || (isFinite(s.rec.Cm) && isFinite(s.rec.errPct)); },
+    doneText: function (s) { return 'Cₘ = ' + (isFinite(s.rec.Cm) ? s.rec.Cm.toFixed(4) : '—') + ' cal/g·°C • نسبة الخطأ: ' + (isFinite(s.rec.errPct) ? s.rec.errPct.toFixed(1) : '—') + '%'; },
+    restartFn: 'shRestart(true)',
     doneKeys: ['mc', 'mtot', 'mv', 'Ti', 'Tm', 'Tf', 'mtot2', 'mm', 'Cm', 'errPct'],
     markDone: function (s) { s.a = SH_STEPS.length; },
     onStore: function (s, k) {
-      if (k !== 'errPct') return;
+      if (k !== 'errPct' && k !== 'Cm') return;
       var r = s.rec;
       if (r.Cm === undefined || r.errPct === undefined) return;
+      s.hist = s.hist || [];
       var dup = s.hist.some(function (h) { return h.Cm === r.Cm && h.err === r.errPct; });
-      if (!dup) s.hist.push({ metal: s.metal, mv: r.mv, mm: r.mm, Ti: r.Ti, Tm: r.Tm, Tf: r.Tf, Cm: r.Cm, err: r.errPct });
+      if (!dup) s.hist.push({ metal: s.metal, mv: r.mv || 0, mm: r.mm || 0, Ti: r.Ti || 0, Tm: r.Tm || 0, Tf: r.Tf || 0, Cm: r.Cm, err: r.errPct });
     }
   };
 
@@ -2568,32 +2725,39 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     state: function () { return sbState.expansion; },
     lists: function () { return [EXP_GRAPH]; },
     labels: {
-      L0m: ['L₀', 'm', 3], Tmax: ['Tₘₐₓ', '°C', 1], dT: ['ΔT', '°C', 1], dLm: ['ΔL', '×10⁻⁵ m', 2],
-      slope: ['الميل Slope', '×10⁻⁵ m/°C', 3], alpha: ['α', '×10⁻⁵ °C⁻¹', 3]
+      L0m: ['L₀ (m)', 'm', 3], Tmax: ['Tₘₐₓ (°C)', '°C', 1], dT: ['ΔT (°C)', '°C', 1], dLm: ['ΔL (×10⁻⁵ m)', 'm', 2],
+      slope: ['Slope (×10⁻⁵)', 'm/°C', 3], alpha: ['α (×10⁻⁵)', '°C⁻¹', 3]
     },
     units: function () { return EXP_UNITS; },
     groups: function (s) {
+      var cnt = (s.tab || []).length;
       return [
-        { t: '📏 التجهيز', keys: ['L0m', 'Tmax'], show: s.ph === 0 },
-        { t: '🌡️ القراءات', keys: ['dT', 'dLm'], show: s.ph === 0 },
+        { t: '📏 التجهيز', keys: ['L0m', 'Tmax'], show: true },
+        { t: '🌡️ القراءات', cnt: cnt + ' / ' + EXP.targets.length, keys: ['dT', 'dLm'], show: true },
         {
-          t: '📈 الرسم والحسابات', keys: ['slope', 'alpha'], show: true, ready: (s.tab || []).length >= EXP.targets.length,
+          t: '📈 الرسم والحسابات', cnt: cnt >= 2 ? 'جاهز للرسم' : 'سجّل قراءتين للرسم', keys: ['slope', 'alpha'], show: true,
           buttons: [{ label: '📊 ارسم العلاقة في Excel', fn: 'expansionPlot()' }, { label: '📈 أضف خط الاتجاه والمعادلة', fn: 'expansionTrend()' }]
         }
       ];
     },
     row: { keys: ['dT', 'dLm'], done: function (s) { return expSampleDone(s); } },
     rerender: function () { if (typeof renderExpansionVisual === 'function') renderExpansionVisual(); expansionPanel(); },
-    strictRound: true,
-    raw: ['L0m','Tmax','dLm'],
-    lim: { L0m:[1e-6,100,'الطول ما ينفعش يكون'], Tmax:[-300,2000,'الحرارة ما ينفعش تكون'], dT:[1e-6,2000,'فرق الحرارة ما ينفعش يكون'], dLm:[1e-9,1e6,'الاستطالة ما ينفعش تكون'], slope:[1e-12,1e6,'الميل ما ينفعش يكون'], alpha:[1e-12,1,'معامل التمدد ما ينفعش يكون'] },
+    raw: ['L0m', 'Tmax', 'dLm'],
+    lim: { L0m: [1e-6, 100, 'الطول ما ينفعش يكون'], Tmax: [-300, 2000, 'الحرارة ما ينفعش تكون'], dT: [0, 2000, 'فرق الحرارة ما ينفعش يكون'], dLm: [0, 1e6, 'الاستطالة ما ينفعش تكون'], slope: [1e-12, 1e6, 'الميل ما ينفعش يكون'], alpha: [1e-12, 1e4, 'معامل التمدد ما ينفعش يكون'] },
     expected: function (s, k) {
       if (k === 'L0m') return 0.5;
       if (k === 'Tmax') return s.Tmax;
-      if (k === 'dT') return s.rec.Tmax - s.temp;
-      if (k === 'dLm') return expReading(s);
-      if (k === 'slope') return expFit(s.tab).a / 1e-5;
-      if (k === 'alpha') return (s.rec.slope / s.rec.L0m) / 1e-5;
+      if (k === 'dT') {
+        var tm = isFinite(s.rec.Tmax) ? s.rec.Tmax : s.Tmax;
+        return (isFinite(tm) && isFinite(s.temp) && tm > s.temp) ? (tm - s.temp) : NaN;
+      }
+      if (k === 'dLm') return s.zeroed ? expReading(s) : NaN;
+      if (k === 'slope') return (s.tab && s.tab.length >= 2) ? expFit(s.tab).a / 1e-5 : NaN;
+      if (k === 'alpha') {
+        var sl = isFinite(s.rec.slope) ? s.rec.slope : ((s.tab && s.tab.length >= 2) ? expFit(s.tab).a : NaN);
+        var l0 = isFinite(s.rec.L0m) && s.rec.L0m > 0 ? s.rec.L0m : 0.5;
+        return isFinite(sl) ? (sl / l0) / 1e-5 : NaN;
+      }
     },
     tolFor: function (s, k) {
       if (k === 'L0m') return 0.005;
@@ -2603,7 +2767,7 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
       return null;
     },
     altFor: function (s, k) {
-      if (k === 'slope') { var t = s.tab; return t.length > 1 ? [(t[t.length - 1].dLm - t[0].dLm) / (t[t.length - 1].dT - t[0].dT) / 1e-5] : []; }
+      if (k === 'slope') { var t = s.tab; return t && t.length > 1 ? [(t[t.length - 1].dLm - t[0].dLm) / (t[t.length - 1].dT - t[0].dT) / 1e-5] : []; }
       return null;
     },
     unitFor: function (s, k) { return { L0m: 'm', Tmax: '°C', dT: '°C', dLm: 'm', slope: 'm/°C', alpha: '°C⁻¹' }[k] || null; },
@@ -2616,6 +2780,9 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
       s.rec[k] = val;
       s.units[k] = u;
     },
+    isDone: function (s) { return s.ph === 2; },
+    doneText: function (s) { return 'α = ' + (isFinite(s.rec.alpha) ? (s.rec.alpha / 1e-5).toFixed(2) + ' ×10⁻⁵ °C⁻¹' : '—'); },
+    restartFn: 'expansionRestart(true)',
     final: { key: 'alpha', fn: function (s) { expansionFinish(s); } }
   };
 
@@ -2626,33 +2793,58 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     sheet: function () { return JOU_SHEET; },
     units: function () { return JOU_UNITS; },
     groups: function (s) {
+      var cnt = (s.tab || []).length;
       return [
-        { t: '⚙️ التجهيز', keys: ['mc', 'mtot', 'mw', 'I', 'V', 'Ti'], show: s.ph === 0 },
-        { t: '📏 القراءة', keys: ['t', 'dT', 'W', 'Q'], show: s.ph === 0 },
+        { t: '⚙️ التجهيز', keys: ['mc', 'mtot', 'mw', 'I', 'V', 'Ti'], show: true },
+        { t: '📏 القراءات', cnt: cnt + ' / ' + JOU.targets.length, keys: ['t', 'dT', 'W', 'Q'], show: true },
         {
-          t: '📈 الرسم والحسابات', keys: ['J', 'errPct'], show: true, ready: (s.tab || []).length >= JOU.targets.length,
+          t: '📈 الرسم والحسابات', cnt: cnt >= 2 ? 'جاهز للرسم' : 'سجّل قراءتين للرسم', keys: ['J', 'errPct'], show: true,
           buttons: [{ label: '📊 ارسم العلاقة في Excel', fn: 'joulePlot()' }, { label: '📈 أضف خط الاتجاه والمعادلة', fn: 'jouleTrend()' }]
         }
       ];
     },
     row: { keys: ['t', 'dT', 'W', 'Q'], done: function (s) { return jouSampleDone(s); } },
     rerender: function () { if (typeof renderJouleVisual === 'function') renderJouleVisual(); jouPanel(); },
-    strictRound: true,
-    raw: ['mc','mtot','I','V','Ti','t','dT'],
-    lim: { mc:[1e-6,1e4,'الكتلة ما ينفعش تكون'], mtot:[1e-6,1e4,'الكتلة ما ينفعش تكون'], mw:[1e-6,1e4,'الكتلة ما ينفعش تكون'], I:[1e-6,100,'التيار ما ينفعش يكون'], V:[1e-6,1e4,'الجهد ما ينفعش يكون'], Ti:[-300,2000,'الحرارة ما ينفعش تكون'], t:[1e-6,1e6,'الزمن ما ينفعش يكون'], dT:[1e-6,2000,'فرق الحرارة ما ينفعش يكون'], W:[1e-6,1e9,'الشغل ما ينفعش يكون'], Q:[1e-6,1e9,'الحرارة ما ينفعش تكون'], J:[1e-6,1e6,'ثابت جول ما ينفعش يكون'], errPct:[0,1e5,'نسبة الخطأ ما ينفعش تكون'] },
+    raw: ['mc', 'mtot', 'I', 'V', 'Ti', 't', 'dT'],
+    lim: { mc: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], mtot: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], mw: [1e-6, 1e4, 'الكتلة ما ينفعش تكون'], I: [1e-6, 100, 'التيار ما ينفعش يكون'], V: [1e-6, 1e4, 'الجهد ما ينفعش يكون'], Ti: [-300, 2000, 'الحرارة ما ينفعش تكون'], t: [1e-6, 1e6, 'الزمن ما ينفعش يكون'], dT: [0, 2000, 'فرق الحرارة ما ينفعش يكون'], W: [1e-6, 1e9, 'الشغل ما ينفعش يكون'], Q: [1e-6, 1e9, 'الحرارة ما ينفعش تكون'], J: [1e-6, 1e6, 'ثابت جول ما ينفعش يكون'], errPct: [0, 1e5, 'نسبة الخطأ ما ينفعش تكون'] },
     expected: function (s, k) {
-      if (k === 'errPct') { var j = jouFit(s.tab).a; return Math.abs(j - JOU.Jref) / JOU.Jref * 100; }
-    },
-    level: function (s, k, v, e) {
+      var r = s.rec;
+      if (k === 'mc') return s.mc;
+      if (k === 'mtot') return s.water > 0 ? s.mc + s.water : NaN;
+      if (k === 'mw') return (isFinite(r.mtot) && isFinite(r.mc)) ? r.mtot - r.mc : (s.water > 0 ? s.water : NaN);
+      if (k === 'I') return typeof jouI === 'function' ? jouI(s) : NaN;
+      if (k === 'V') return typeof jouV === 'function' ? jouV(s) : NaN;
+      if (k === 'Ti') return s.Ti;
+      if (k === 't') return s.sec > 0 ? s.sec : NaN;
+      if (k === 'dT') {
+        var ti = isFinite(r.Ti) ? r.Ti : s.Ti;
+        return (isFinite(s.temp) && isFinite(ti) && s.temp > ti) ? s.temp - ti : NaN;
+      }
+      if (k === 'W') {
+        var Iv = isFinite(r.I) ? r.I : (typeof jouI === 'function' ? jouI(s) : NaN);
+        var Vv = isFinite(r.V) ? r.V : (typeof jouV === 'function' ? jouV(s) : NaN);
+        var tv = isFinite(r.t) ? r.t : (s.sec > 0 ? s.sec : NaN);
+        return (isFinite(Iv) && isFinite(Vv) && isFinite(tv)) ? Iv * Vv * tv : NaN;
+      }
+      if (k === 'Q') {
+        var mw = isFinite(r.mw) ? r.mw : (s.water > 0 ? s.water : NaN);
+        var mc = isFinite(r.mc) ? r.mc : s.mc;
+        var dt = isFinite(r.dT) ? r.dT : NaN;
+        return (isFinite(mw) && isFinite(mc) && isFinite(dt)) ? (mw * JOU.Cw + mc * JOU.Cc + JOU.S) * dt : NaN;
+      }
+      if (k === 'J') return (s.tab && s.tab.length >= 2) ? jouFit(s.tab).a : JOU.Jref;
       if (k === 'errPct') {
-        if (!isFinite(s.rec.J)) return -1;
-        var got = Math.abs(s.rec.J - JOU.Jref) / JOU.Jref * 100;
-        return labLevel(v, e, Math.max(0.06, Math.abs(e - got) + 0.05), null, 0, 0);
+        var jv = isFinite(r.J) ? r.J : ((s.tab && s.tab.length >= 2) ? jouFit(s.tab).a : NaN);
+        return isFinite(jv) ? Math.abs(jv - JOU.Jref) / JOU.Jref * 100 : NaN;
       }
     },
+    isDone: function (s) { return s.ph === 2; },
+    doneText: function (s) { return 'J = ' + (isFinite(s.rec.J) ? s.rec.J.toFixed(3) : '—') + ' J/cal • نسبة الخطأ: ' + (isFinite(s.rec.errPct) ? s.rec.errPct.toFixed(1) : '—') + '%'; },
+    restartFn: 'jouleRestart(true)',
     final: {
       key: 'errPct', fn: function (s) {
-        s.hist.push({ J: s.rec.J, err: s.rec.errPct });
+        s.hist = s.hist || [];
+        s.hist.push({ J: s.rec.J || 0, err: s.rec.errPct || 0 });
         s.ph = 2; s.a = 0;
       }
     }
@@ -2664,12 +2856,18 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     lists: function () { return [B8_START, B8_GRAPH]; },
     sheet: function () { return B8_SHEET; },
     units: function () { return B8_UNITS; },
+    labels: {
+      T: ['T الغرفة (°C)', '°C', 1], L_cm: ['L (m)', 'm', 2], dp: ['ΔP (bar)', 'bar', 2],
+      P: ['P (Pa)', 'Pa', 0], V: ['V (m³)', 'm³', 7], invV: ['1/V (m⁻³)', 'm⁻³', 1],
+      slope: ['Slope (J)', 'J', 3], n: ['n (mol)', 'mol', 6], M: ['M (kg/mol)', 'kg/mol', 4], errPct: ['نسبة الخطأ', '%', 1]
+    },
     groups: function (s) {
+      var cnt = (s.rows || []).length;
       return [
-        { t: '⚙️ التجهيز', keys: ['T'], show: s.phase === 0 },
-        { t: '📏 القراءة', keys: ['L_cm', 'dp', 'P', 'V', 'invV'], show: s.phase === 1 },
+        { t: '⚙️ التجهيز', keys: ['T'], show: true },
+        { t: '📏 القراءات', cnt: cnt + ' / ' + B8.count, keys: ['L_cm', 'dp', 'P', 'V', 'invV'], show: true },
         {
-          t: '📈 الرسم والحسابات', keys: ['slope', 'n', 'M', 'errPct'], show: true, ready: (s.rows || []).length >= B8.count,
+          t: '📈 الرسم والحسابات', cnt: cnt >= 2 ? 'جاهز للرسم' : 'سجّل قراءتين للرسم', keys: ['slope', 'n', 'M', 'errPct'], show: true,
           buttons: [{ label: '📊 ارسم العلاقة في Excel', fn: 'boylePlot()' }, { label: '📈 أضف خط الاتجاه والمعادلة', fn: 'boyleTrend()' }]
         }
       ];
@@ -2677,39 +2875,77 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     row: {
       keys: ['L_cm', 'dp', 'P', 'V', 'invV'],
       done: function (s) {
-        s.rows.push(Object.assign({}, s.rowDraft));
+        s.rowDraft = s.rowDraft || {};
+        var rowObj = {
+          L_cm: isFinite(s.rowDraft.L_cm) ? s.rowDraft.L_cm : (isFinite(s.rec.L_cm) ? s.rec.L_cm * 100 : s.L_cm),
+          dp: isFinite(s.rowDraft.dp) ? s.rowDraft.dp : s.rec.dp,
+          P: isFinite(s.rowDraft.P) ? s.rowDraft.P : s.rec.P,
+          V: isFinite(s.rowDraft.V) ? s.rowDraft.V : s.rec.V,
+          invV: isFinite(s.rowDraft.invV) ? s.rowDraft.invV : s.rec.invV
+        };
+        s.rows.push(rowObj);
         ['L_cm', 'dp', 'P', 'V', 'invV'].forEach(function (k) { delete s.rec[k]; delete s.units[k]; });
-        s.n++; s.part = 0; s.rowDraft = {};
-        b8Advance(s);
+        s.n = s.rows.length; s.part = 0; s.rowDraft = {};
+        if (s.n >= B8.count && s.phase < 2) s.phase = 2;
         return 0;
       }
     },
     rerender: function () { if (typeof renderBoyleSandbox === 'function') renderBoyleSandbox(); boylePanel(); },
-    doneKeys: ['slope', 'n', 'M', 'errPct'],
-    raw: ['T','L_cm','dp'],
-    lim: { T:[-300,2000,'الحرارة ما ينفعش تكون'], L_cm:[1e-6,1e4,'الطول ما ينفعش يكون'], dp:[0,1e6,'قراءة المقياس ما ينفعش تكون'], P:[1e-6,1e12,'الضغط ما ينفعش يكون'], V:[1e-15,1e6,'الحجم ما ينفعش يكون'], invV:[1e-15,1e15,'مقلوب الحجم ما ينفعش يكون'], slope:[1e-12,1e12,'الميل ما ينفعش يكون'], n:[1e-12,1e6,'عدد المولات ما ينفعش يكون'], M:[1e-9,1e3,'الكتلة المولية ما ينفعش تكون'], errPct:[0,1e5,'نسبة الخطأ ما ينفعش تكون'] },
-    markDone: function (s) {
-      s.phase = 4; s.a = 0;
-      var r = s.rec;
-      if (!s.hist.some(function (h) { return h.slope === r.slope; })) s.hist.push({ slope: r.slope, n: r.n, M: r.M, err: r.errPct });
-    },
+    raw: ['T', 'L_cm', 'dp'],
+    lim: { T: [-300, 2000, 'الحرارة ما ينفعش تكون'], L_cm: [1e-6, 1e4, 'الطول ما ينفعش يكون'], dp: [0, 1e6, 'قراءة المقياس ما ينفعش تكون'], P: [1e-6, 1e12, 'الضغط ما ينفعش يكون'], V: [1e-15, 1e6, 'الحجم ما ينفعش يكون'], invV: [1e-15, 1e15, 'مقلوب الحجم ما ينفعش يكون'], slope: [1e-12, 1e12, 'الميل ما ينفعش يكون'], n: [1e-12, 1e6, 'عدد المولات ما ينفعش يكون'], M: [1e-9, 1e3, 'الكتلة المولية ما ينفعش تكون'], errPct: [0, 1e5, 'نسبة الخطأ ما ينفعش تكون'] },
     num: function (t) { return b8Num(t); },
-    expected: function (s, k) { return b8Expected(s, k); },
-    level: function (s, k, v, e, A) {
-      if (k === 'errPct') {
-        if (!isFinite(s.rec.M)) return -1;
-        var got = Math.abs(s.rec.M - B8.Mref) / B8.Mref * 100;
-        return labLevel(v, e, Math.max(0.06, Math.abs(e - got) + 0.05), null, 0, 0);
+    expected: function (s, k) {
+      var Lcm = (s.rowDraft && isFinite(s.rowDraft.L_cm)) ? s.rowDraft.L_cm : (isFinite(s.rec.L_cm) ? s.rec.L_cm * 100 : s.L_cm);
+      var seal = s.sealL || 10;
+      var dpEst = Math.max(0, Number((seal / Math.max(1, Lcm) - 1).toFixed(2)));
+      if (k === 'T') return s.roomC;
+      if (k === 'L_cm') return s.L_cm / 100;
+      if (k === 'dp') return dpEst;
+      if (k === 'P') {
+        var dpv = isFinite(s.rec.dp) ? s.rec.dp : dpEst;
+        return (dpv + 1) * 1e5;
       }
-      if (A && A.in && A.in.prec) return labStepLevel(A.in, v, e, s);
-      var lv = b8Level(v, e, b8Tolerance(k, e), null);
-      return lv;
+      if (k === 'V') return B8.area * (Lcm / 100);
+      if (k === 'invV') {
+        var vv = isFinite(s.rec.V) && s.rec.V > 0 ? s.rec.V : (B8.area * Lcm / 100);
+        return vv > 0 ? 1 / vv : NaN;
+      }
+      if (k === 'slope') return (s.rows && s.rows.length >= 2) ? b8Fit(s.rows).a : NaN;
+      if (k === 'n') {
+        var sl = isFinite(s.rec.slope) ? s.rec.slope : ((s.rows && s.rows.length >= 2) ? b8Fit(s.rows).a : NaN);
+        var Tc = isFinite(s.rec.T) ? s.rec.T : s.roomC;
+        return isFinite(sl) ? sl / (B8.R * (Tc + 273)) : NaN;
+      }
+      if (k === 'M') {
+        var nv = isFinite(s.rec.n) && s.rec.n > 0 ? s.rec.n : NaN;
+        return isFinite(nv) ? B8.rho * (B8.area * (seal / 100)) / nv : B8.Mref;
+      }
+      if (k === 'errPct') {
+        var mv = isFinite(s.rec.M) ? s.rec.M : NaN;
+        return isFinite(mv) ? Math.abs(mv - B8.Mref) / B8.Mref * 100 : NaN;
+      }
     },
     store: function (s, k, v, u) {
       s.rec[k] = v; s.units[k] = u;
-      if (s.phase === 1) s.rowDraft[k] = (k === 'L_cm') ? s.L_cm : v;
+      if (['L_cm', 'dp', 'P', 'V', 'invV'].indexOf(k) >= 0) {
+        s.rowDraft = s.rowDraft || {};
+        s.rowDraft[k] = (k === 'L_cm') ? v * 100 : v;
+      }
     },
-    unitFor: function (s, k) { return { T: '°C', L_cm: 'm', dp: 'bar', P: 'Pa', V: 'm³', invV: 'm⁻³', slope: 'J', n: 'mol', M: 'kg/mol', errPct: '%' }[k] || null; }
+    unitFor: function (s, k) { return { T: '°C', L_cm: 'm', dp: 'bar', P: 'Pa', V: 'm³', invV: 'm⁻³', slope: 'J', n: 'mol', M: 'kg/mol', errPct: '%' }[k] || null; },
+    isDone: function (s) { return s.phase === 4; },
+    doneText: function (s) { return 'M = ' + (isFinite(s.rec.M) ? s.rec.M.toFixed(4) : '—') + ' kg/mol • نسبة الخطأ: ' + (isFinite(s.rec.errPct) ? s.rec.errPct.toFixed(1) : '—') + '%'; },
+    restartFn: 'boyleRestart(true)',
+    final: {
+      key: 'errPct', fn: function (s) {
+        s.phase = 4; s.a = 0;
+        var r = s.rec;
+        s.hist = s.hist || [];
+        if (!s.hist.some(function (h) { return h.slope === r.slope && h.M === r.M; })) {
+          s.hist.push({ slope: r.slope || 0, n: r.n || 0, M: r.M || 0, err: r.errPct || 0 });
+        }
+      }
+    }
   };
 
   /* ---------------- الوحدات ---------------- */
@@ -2741,42 +2977,42 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     return Number(v).toFixed(dec === undefined ? 2 : dec);
   }
 
-  /* ---------------- التحقق ---------------- */
+  /* ---------------- التحقق في المعمل الحر (سماحية واسعة جداً ولا يمنع التسجيل أبداً) ---------------- */
   function check(i, s, k, v, u) {
     var d = FREE[i], A = stepOf(d, k);
-    var G = groupOf(d, s, k);
-    if (G && G.ready === false) return { lv: -1, msg: '⏳ لسه محتاج قراءات قبل الخانة دي' };
-    var preMsg = null;
-    try { preMsg = (A && A.in && typeof A.in.pre === 'function') ? A.in.pre(s) : null; } catch (ePre) { preMsg = null; }
-    if (preMsg) return { lv: -1, msg: '⏳ ' + preMsg };
-    var e;
+    var need = unitNeed(d, s, k);
+    var e = NaN;
     try {
-      e = (A && A.in && A.in.exp) ? A.in.exp(s) : (d.expected ? d.expected(s, k) : NaN);
+      if (d.expected) e = d.expected(s, k);
+      if (!isFinite(e) && A && A.in && A.in.exp) e = A.in.exp(s);
     } catch (err) { e = NaN; }
     if (e === undefined) e = NaN;
     if (d.scale10m5 && d.scale10m5[k] && Math.abs(v) > 0 && Math.abs(v) < 0.01 && isFinite(e) && Math.abs(e) >= 0.05) {
       v = v / 1e-5;
     }
-    var lv;
-    if (d.level) { try { lv = d.level(s, k, v, e, A); } catch (err2) { lv = -1; } }
-    if (lv === undefined) {
-      if (!isFinite(e)) {
-        lv = -1;
-      } else if (A && A.in && A.in.prec) {
-        lv = labStepLevel(A.in, v, e, s);
-      } else {
-        var tol = (d.tolFor ? d.tolFor(s, k, e) : null);
-        if (tol === null || tol === undefined) tol = (A && A.in) ? (typeof A.in.tol === 'function' ? A.in.tol(e, s) : A.in.tol) : NaN;
-        var alt = d.altFor ? d.altFor(s, k) : (A && A.in && A.in.alt ? A.in.alt(s) : null);
-        lv = labLevel(v, e, tol, alt, 0, 0);
-        /* الحر = نفس قبول الموجّه بالحرف: التفاوت وحده هو الحاكم، مفيش تقريب إجباري */
-      }
+    if (!isFinite(e)) {
+      return { lv: 2, msg: '✓ تم التسجيل', freeNote: 'تم التسجيل بحرية', need: need };
     }
-    if (lv === -1) return { lv: -1, msg: '⏳ المحاكاة لسه مش جاهزة للخانة دي', why: 'كمّل التجهيز والقياس في المعمل الأول — ولو محتاج تفاصيل الخطوة اضغط 💡 التلميحات' };
-    var need = unitNeed(d, s, k);
-    if (need && u !== need) return { lv: 0, msg: '✗ مش مطابقة', exp: e, need: need, unitBad: true };
-    if (lv >= 2) return { lv: 2, msg: '✓ تم التسجيل', exp: e, need: need };
-    if (lv === 1) return { lv: 1, msg: '✓ تم التسجيل', exp: e, need: need, approx: true };
+    var tol = (d.tolFor ? d.tolFor(s, k, e) : null);
+    if (tol === null || tol === undefined) {
+      try { tol = (A && A.in) ? (typeof A.in.tol === 'function' ? A.in.tol(e, s) : A.in.tol) : NaN; } catch (eT) { tol = NaN; }
+    }
+    var alts = [];
+    try {
+      var a1 = d.altFor ? d.altFor(s, k) : (A && A.in && A.in.alt ? A.in.alt(s) : null);
+      if (Array.isArray(a1)) alts = a1.filter(isFinite);
+    } catch (eA) { alts = []; }
+    var baseTol = (isFinite(tol) && tol > 0) ? tol * 5 : 0;
+    var relTol = Math.abs(e) * 0.25;
+    var absFloor = Math.abs(e) >= 1 ? 0.25 : (Math.abs(e) >= 0.05 ? 0.03 : Math.abs(e) * 0.35 + 1e-12);
+    var wideTol = Math.max(baseTol, relTol, absFloor);
+    var bestDiff = Math.abs(v - e);
+    for (var ai = 0; ai < alts.length; ai++) {
+      var dd = Math.abs(v - alts[ai]);
+      if (dd < bestDiff) bestDiff = dd;
+    }
+    if (bestDiff <= wideTol + 1e-9) return { lv: 2, msg: '✓ تم التسجيل', exp: e, need: need };
+    if (bestDiff <= wideTol * 2.5 + 1e-9) return { lv: 1, msg: '✓ تم التسجيل', exp: e, need: need, approx: true };
     return { lv: 1, msg: 'تم التسجيل', exp: e, need: need, far: true };
   }
 
@@ -2785,77 +3021,82 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     if (!v) return '';
     if (v.why) return '<small class="lf-ex">' + v.why + '</small>';
     if (v.lv < 0) return '';
-    if (v.far) return '<small class="lf-ex">القيمة اللي أدخلتها بعيدة عن القيمة المتوقعة</small>';
+    if (v.freeNote) return '<small class="lf-ex">' + v.freeNote + '</small>';
+    if (v.far) return '<small class="lf-ex">تم التسجيل — القيمة بعيدة عن قراءة المحاكاة الحالية (المتوقع تقريبًا: ' + fmtExp(v.exp, mm.dec) + (needU ? ' ' + needU : '') + ')</small>';
     var parts = [];
-    if (v.conv && isFinite(v.exp)) { var __rt = String(Number(v.conv.raw)); parts.push('اتحوّلت من ' + __rt + ' ' + v.conv.from + ' لـ ' + fmtExp(v.conv.val !== undefined ? v.conv.val : v.exp, mm.dec) + ' ' + v.conv.to); }
-    else if (v.unitBad) parts.push('الوحدة المطلوبة ' + v.need);
-    else if (v.lv >= 2) parts.push('القيمة مطابقة');
-    else if (v.approx) parts.push('القيمة مطابقة تقريبًا (الرقم مش أدق حاجة)');
-    else parts.push('القيمة مش مطابقة');
-    if (v.lv < 2 && v.exp !== undefined && isFinite(v.exp)) parts.push('المتوقع: ' + fmtExp(v.exp, mm.dec) + (needU ? ' ' + needU : ''));
-    return '<small class="lf-ex">' + parts.join(' • ') + '</small>';
+    if (v.conv) { var __rt = String(Number(v.conv.raw)); parts.push('اتحوّلت من ' + __rt + ' ' + v.conv.from + ' لـ ' + fmtExp(v.conv.val, mm.dec) + ' ' + v.conv.to); }
+    else if (v.lv >= 2) parts.push('القيمة مقبولة ضمن مدى المعمل الحر');
+    else if (v.approx) parts.push('القيمة قريبة من المحاكاة');
+    return parts.length ? '<small class="lf-ex">' + parts.join(' • ') + '</small>' : '';
   }
   function fieldHtml(i, d, s, k) {
     var mm = metaOf(d, s, k), units = d.units ? d.units(s) : [];
-    var needU = unitNeed(d, s, k), raw = isRaw(d, k);
+    var needU = unitNeed(d, s, k);
     if (needU) {
       if (CONVF[needU]) { var __dim = CONVF[needU][0]; units = units.filter(function (x) { return CONVF[x] && CONVF[x][0] === __dim; }); }
+      else if (needU === '°C' || needU === 'K') { units = ['°C', 'K']; }
       else { units = [needU]; }
     }
-    var __freeNow = (typeof window.labIsFree === 'function') ? !!window.labIsFree() : false;
-    var __lockU = !!(raw && needU && !__freeNow);
-    var cur = (s.freeU && s.freeU[k]) || (__freeNow && !__lockU && units.length > 1 ? '' : (needU || ''));
+    var cur = (s.freeU && s.freeU[k]) || needU || (units[0] || '');
     var draft = (s.freeDraft && s.freeDraft[k]) || '';
     var verdict = (s.freeV && s.freeV[k]) || null;
     var A = stepOf(d, k);
-    var preMsg = null;
-    try { preMsg = (A && A.in && typeof A.in.pre === 'function') ? A.in.pre(s) : null; } catch (eP) { preMsg = null; }
-    if (preMsg) {
-      return '<div class="lf-field"><div class="lf-pre">⏳ ' + mm.label + ' — ' + preMsg + '</div></div>';
-    }
     var hint = '';
     if (window.labHints && labHints.on && A && A.h) {
       hint = '<div class="lf-hint">💡 ' + (typeof A.h === 'function' ? A.h(s) : A.h) + '</div>';
     }
-    var uList = __lockU ? [needU] : units.slice();
-    if (needU && uList.indexOf(needU) < 0) uList.push(needU);
-    var uOpts = '<option value="">الوحدة</option>' + uList.map(function (x) {
+    var uList = units.slice();
+    if (needU && uList.indexOf(needU) < 0) uList.unshift(needU);
+    var uOpts = uList.map(function (x) {
       return '<option value="' + x + '"' + (x === cur ? ' selected' : '') + '>' + x + '</option>';
     }).join('');
-    var vcls = verdict ? (verdict.far ? 'warn' : (verdict.lv >= 1 ? 'ok' : ((verdict.lv === -1 || verdict.lv === -2) ? (verdict.lv === -2 ? 'bad' : '') : 'bad'))) : '';
-    var x10 = (d.scale10m5 && d.scale10m5[k]) ? '<span class="lf-x10">×10⁻⁵</span>' : '';
-    var recDisp = (s.rec[k] !== undefined && isFinite(s.rec[k])) ? '<span class="lf-rec-val">(' + fmtExp((d.scale10m5 && d.scale10m5[k] && Math.abs(s.rec[k]) < 0.01) ? s.rec[k] / 1e-5 : s.rec[k], mm.dec) + (x10 ? '×10⁻⁵ ' : ' ') + (s.units[k] || needU || '') + ')</span>' : '';
+    var vcls = verdict ? (verdict.far ? 'warn' : (verdict.lv >= 1 ? 'ok' : (verdict.lv === -2 ? 'bad' : ''))) : '';
+    var hasX10 = !!(d.scale10m5 && d.scale10m5[k]);
+    var x10 = hasX10 ? '<span class="lf-x10">×10⁻⁵</span>' : '';
+    var hasRec = (s.rec[k] !== undefined && isFinite(s.rec[k]));
+    var recDisp = hasRec ? '<span class="lf-rec-val">(' + fmtExp((hasX10 && Math.abs(s.rec[k]) < 0.01) ? s.rec[k] / 1e-5 : s.rec[k], mm.dec) + (hasX10 ? '×10⁻⁵ ' : ' ') + (s.units[k] || needU || '') + ')</span>' : '';
+    var statusRow = verdict
+      ? '<b class="lf-msg">' + verdict.msg + '</b>' + recDisp + detailHtml(verdict, mm, needU)
+      : (hasRec ? '<b class="lf-msg">✓ مسجّلة</b>' + recDisp : '');
+    if (!verdict && hasRec) vcls = 'ok';
     return '<div class="lf-field">' +
-      '<div class="shx-form">' +
+      '<div class="shx-form' + (hasX10 ? ' has-x10' : '') + '">' +
       '<label for="lfIn_' + i + '_' + k + '" class="math-ltr">' + mm.label + ' =</label>' +
       '<input id="lfIn_' + i + '_' + k + '" dir="ltr" type="text" inputmode="decimal" autocomplete="off" placeholder="القيمة" value="' + String(draft).replace(/"/g, '&quot;') + '" oninput="labFreeDraft(' + i + ',\'' + k + '\',this.value)" onkeydown="if(event.key===\'Enter\')labFreeSubmit(' + i + ',\'' + k + '\')">' +
       x10 +
-      '<select id="lfUn_' + i + '_' + k + '" dir="ltr" aria-label="الوحدة"' + (__lockU ? ' disabled title="وحدة الخانة ثابتة — التحويل بيتم لوحده"' : '') + ' onchange="labFreeDraft(' + i + ',\'' + k + '\',null,this.value)">' + uOpts + '</select>' +
+      '<select id="lfUn_' + i + '_' + k + '" dir="ltr" aria-label="الوحدة" onchange="labFreeDraft(' + i + ',\'' + k + '\',null,this.value)">' + uOpts + '</select>' +
       '<button type="button" class="shx-go" onclick="labFreeSubmit(' + i + ',\'' + k + '\')">✔️ سجّل</button>' +
       '</div>' +
-      '<div class="lf-v ' + vcls + '" id="lfV_' + i + '_' + k + '">' + (verdict ? '<b class="lf-msg">' + verdict.msg + '</b>' + recDisp : '') + (verdict ? detailHtml(verdict, mm, needU) : '') + '</div>' +
+      '<div class="lf-v ' + vcls + '" id="lfV_' + i + '_' + k + '">' + statusRow + '</div>' +
       hint +
+      '</div>';
+  }
+  function doneHtml(i, d, s) {
+    if (!d.isDone || !d.isDone(s)) return '';
+    var txt = d.doneText ? d.doneText(s) : 'تم تسجيل كل القيم بنجاح.';
+    return '<div class="lf-done"><h4>🎉 خلصت التجربة في المعمل الحر!</h4><p class="math-ltr">' + txt + '</p>' +
+      (d.restartFn ? '<button type="button" onclick="' + d.restartFn + '">🔁 ابدأ محاولة جديدة</button>' : '') +
       '</div>';
   }
   function summaryHtml(i, d, s) {
     var log = s.freeLog || [];
     if (!log.length) return '';
     var readings = log.filter(function (e) { return e.type === 'reading'; });
-    var bad = readings.filter(function (e) { return e.lv < 2; });
+    var farCnt = readings.filter(function (e) { return e.far; });
     var rej = log.filter(function (e) { return e.type === 'reject'; });
     var modes = log.filter(function (e) { return e.type === 'mode'; });
     var t0 = log[0].t || 0, t1 = log[log.length - 1].t || 0;
     var mins = Math.max(0, Math.round((t1 - t0) / 60000));
     var dur = mins >= 1 ? (mins + ' دقيقة') : 'أقل من دقيقة';
     var badList = '';
-    for (var bi = 0; bi < Math.min(bad.length, 8); bi++) {
-      var e = bad[bi], mm = metaOf(d, s, e.k);
+    for (var bi = 0; bi < Math.min(farCnt.length, 8); bi++) {
+      var e = farCnt[bi], mm = metaOf(d, s, e.k);
       badList += '<div class="lf-sbad">• ' + mm.label + ' = <span class="math-ltr">' + fmtExp(e.v, mm.dec) + ' ' + (e.u || '') + '</span>' + (e.row ? ' (قراءة ' + e.row + ')' : '') + '</div>';
     }
-    if (bad.length > 8) badList += '<div class="lf-sbad">• و' + (bad.length - 8) + ' كمان</div>';
+    if (farCnt.length > 8) badList += '<div class="lf-sbad">• و' + (farCnt.length - 8) + ' كمان</div>';
     return '<div class="lf-sum"><h5>📋 ملخص محاولتك في الوضع الحر</h5>' +
       '<div class="lf-srow"><span>قيم اتسجلت</span><b class="math-ltr">' + readings.length + '</b></div>' +
-      '<div class="lf-srow"><span>منها مش مطابقة</span><b class="math-ltr">' + bad.length + '</b></div>' +
+      '<div class="lf-srow"><span>قيم بعيدة عن المحاكاة</span><b class="math-ltr">' + farCnt.length + '</b></div>' +
       '<div class="lf-srow"><span>محاولات مرفوضة (رقم مش منطقي)</span><b class="math-ltr">' + rej.length + '</b></div>' +
       '<div class="lf-srow"><span>مرات تغيير الوضع</span><b class="math-ltr">' + modes.length + '</b></div>' +
       '<div class="lf-srow"><span>الوقت</span><b>' + dur + '</b></div>' +
@@ -2872,21 +3113,17 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
         var kk = ks[qi], mm = metaOf(d, s, kk);
         rows += '<div class="lf-lrow"><span>' + mm.label + '</span><b class="math-ltr">' + fmtExp(r.vals[kk].v, mm.dec) + ' ' + (r.vals[kk].u || '') + '</b></div>';
       }
-      out += '<div class="lf-lock"><div class="lf-lt">🔒 قراءة ' + r.n + '</div>' + rows + '<div class="lf-ln">القراءة دي اتقفلت — تقدر تبدأ من جديد</div></div>';
+      out += '<div class="lf-lock"><div class="lf-lt">✅ قراءة ' + r.n + ' مسجّلة في الجدول</div>' + rows + '</div>';
     }
     return out;
   }
   function formHtml(i, d, s) {
-    var gs = d.groups(s), out = '';
+    var gs = d.groups(s), out = doneHtml(i, d, s);
     for (var g = 0; g < gs.length; g++) {
       var G = gs[g];
-      if (G.show === false) continue;
-      if (G.ready === false) { out += '<div class="lf-grp"><div class="lf-gt">' + G.t + ' <em>(لسه محتاج قراءات)</em></div></div>'; continue; }
       var inner = '';
       for (var j = 0; j < G.keys.length; j++) {
-        var k = G.keys[j];
-        if (s.rec[k] !== undefined && !(s.freeV && s.freeV[k])) continue;
-        inner += fieldHtml(i, d, s, k);
+        inner += fieldHtml(i, d, s, G.keys[j]);
       }
       if (G.buttons) {
         inner += '<div class="lf-btns">' + G.buttons.map(function (b) {
@@ -2894,17 +3131,17 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
         }).join('') + '</div>';
       }
       if (!inner) continue;
-      out += '<div class="lf-grp"><div class="lf-gt">' + G.t + (G.ready === false ? ' <em>(لسه محتاج قراءات)</em>' : '') + '</div>' + inner + '</div>';
+      out += '<div class="lf-grp"><div class="lf-gt">' + G.t + (G.cnt ? '<span class="lf-gt-cnt">' + G.cnt + '</span>' : '') + '</div>' + inner + '</div>';
     }
     return out;
   }
   function sigOf(i, d, s) {
     var gs = d.groups(s), a = [];
     for (var g = 0; g < gs.length; g++) {
-      a.push(gs[g].show === false ? '0' : '1');
-      for (var j = 0; j < gs[g].keys.length; j++) { var k = gs[g].keys[j]; a.push(k + (s.rec[k] !== undefined ? '1' : '0')); }
+      a.push(gs[g].cnt || '');
+      for (var j = 0; j < gs[g].keys.length; j++) { var k = gs[g].keys[j]; a.push(k + ':' + (s.rec[k] !== undefined ? s.rec[k] : '')); }
     }
-    return (window.labIsFree() ? 'F' : 'G') + '|' + a.join(',') + '|' + JSON.stringify(s.freeV || {}) + '|' + JSON.stringify(s.freeU || {}) + '|' + JSON.stringify(s.freeBad || {}) + '|' + ((s.freeLog && s.freeLog.length) || 0) + '|' + (window.labHints && labHints.on ? 1 : 0);
+    return (window.labIsFree() ? 'F' : 'G') + '|' + (d.isDone && d.isDone(s) ? 'D' : 'A') + '|' + ((s.tab && s.tab.length) || (s.rows && s.rows.length) || 0) + '|' + a.join(',') + '|' + JSON.stringify(s.freeV || {}) + '|' + JSON.stringify(s.freeU || {}) + '|' + ((s.freeLog && s.freeLog.length) || 0) + '|' + (window.labHints && labHints.on ? 1 : 0);
   }
 
   function markBadRows(s) {
@@ -3019,11 +3256,12 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
         wrap.setAttribute('data-sig', sig);
         var wrap2 = null;
         if (sideCol && vCard && groups.length >= 2) {
-          wrap.innerHTML = parts[0] + groups[0];
+          var splitAt = groups.length - 1;
+          wrap.innerHTML = parts[0] + groups.slice(0, splitAt).join('');
           wrap2 = document.createElement('div');
           wrap2.className = 'lf-wrap lf-wrap-2 mt-3 rounded-2xl border border-slate-700/80 p-4';
           wrap2.setAttribute('data-sig', sig);
-          wrap2.innerHTML = groups.slice(1).join('');
+          wrap2.innerHTML = groups.slice(splitAt).join('');
         } else {
           wrap.innerHTML = html;
         }
@@ -3043,7 +3281,7 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     if (!shx.querySelector('.lm-free-note')) {
       var nt = document.createElement('div');
       nt.className = 'lm-free-note';
-      nt.innerHTML = '🖐️ معمل حر: المحاكاة والأدوات كلها شغالة من غير ورقة إجابة ولا درجة — سجّل قرايتك وكمّل، ولو الرقم بعيد عن المحاكاة هيظهرلك تنبيه بسيط.';
+      nt.innerHTML = '🖐️ المعمل الحر: كل الأدوات وكل خانات التجربة مفتوحة قدامك من البداية وبمدى قبول واسع — اشتغل بحريتك وسجّل قراءاتك بالترتيب اللي يريحك.';
       var hd0 = shx.querySelector('.shx-head');
       if (hd0 && hd0.parentNode) hd0.parentNode.insertBefore(nt, hd0.nextSibling); else shx.insertBefore(nt, shx.firstChild);
     }
@@ -3066,59 +3304,60 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
     var sel = document.getElementById('lfUn_' + i + '_' + k);
     var raw = inp ? inp.value : '';
     var u = sel ? sel.value : '';
-    if (!u && sel && !sel.disabled && sel.options.length > 2) { d.toast('اختار الوحدة الأول', 0, 2400); return; }
     var v = d.num ? d.num(raw) : shNum(raw);
     if (!isFinite(v)) { d.toast('اكتب رقم الأول', 0, 2200); return; }
+    var needU = unitNeed(d, s, k);
+    var uu = u || needU;
     var lim = d.lim && d.lim[k];
     if (lim) {
       var why = null;
-      var __nu = unitNeed(d, s, k), __uu = u || __nu;
-      var __cv = (__uu && __nu) ? convUnit(v, __uu, __nu) : null;
+      var __cv = (uu && needU) ? convUnit(v, uu, needU) : null;
       var __lv = (__cv !== null && isFinite(__cv)) ? __cv : v;
-      if (__lv < lim[0]) why = (__lv < 0 ? (lim[2].indexOf('تكون') >= 0 ? 'سالبة' : 'سالب') : 'صفر');
+      if (__lv < lim[0]) why = (__lv < 0 ? (lim[2].indexOf('تكون') >= 0 ? 'سالبة' : 'سالب') : 'أصغر من الممكن');
       else if (__lv > lim[1]) why = 'أكبر من أي قراءة ممكنة';
       if (why) {
         try { logStep(s, 'reject', { k: k, v: v, why: lim[2] + ' ' + why }); } catch (eL) { }
         s.freeV = s.freeV || {};
-        s.freeV[k] = { lv: -2, msg: '✗ الرقم ده مش منطقي', why: lim[2] + ' ' + why, need: unitNeed(d, s, k) };
+        s.freeV[k] = { lv: -2, msg: '✗ الرقم ده مش منطقي', why: lim[2] + ' ' + why, need: needU };
         if (d.rerender) { try { d.rerender(); } catch (eR) { } }
         return;
       }
     }
-    var needU = unitNeed(d, s, k);
-    var uu = u || needU;
-    if (!uu) { d.toast('اختار الوحدة', 0, 2200); return; }
     var cv = convUnit(v, uu, needU);
     var usedV = (cv !== null && isFinite(cv)) ? cv : v;
     var effU = (cv !== null && isFinite(cv)) ? needU : uu;
     var r = check(i, s, k, usedV, effU);
-    if (cv !== null && isFinite(cv)) { r.conv = { from: uu, to: needU, raw: v, val: cv }; r.exp = r.exp; }
+    if (cv !== null && isFinite(cv)) { r.conv = { from: uu, to: needU, raw: v, val: cv }; }
     s.freeV = s.freeV || {};
     s.freeU = s.freeU || {};
     s.freeV[k] = r;
     s.freeDraft = s.freeDraft || {};
     s.freeDraft[k] = '';
-    s.freeU[k] = u;
-    if (r.lv === 0) {
-      if (d.rerender) { try { d.rerender(); } catch (eR2) { } }
-      try { labSfx('wrong'); } catch (eS) { }
-      return;
-    }
+    s.freeU[k] = uu;
+    var finishedNow = false, rowDoneNow = false, rowNum = 0;
     if (r.lv >= 1) {
       var wasFull = d.row ? keysDone(s, d.row.keys) : false;
       if (d.store) d.store(s, k, usedV, effU);
       else { s.rec[k] = usedV; s.units[k] = effU; }
-      if (r.lv < 2) { s.freeBad = s.freeBad || {}; var __rw = (s.n || 0); (s.freeBad[__rw] = s.freeBad[__rw] || []).push(k); }
-      logStep(s, 'reading', { k: k, v: usedV, u: effU, lv: r.lv, row: (s.n || 0) + 1 });
-      if (d.final && d.final.key === k) { try { d.final.fn(s); logStep(s, 'finish', { k: k }); } catch (e2) { } }
+      if (r.far) { s.freeBad = s.freeBad || {}; var __rw = (s.n || 0); (s.freeBad[__rw] = s.freeBad[__rw] || []).push(k); }
+      logStep(s, 'reading', { k: k, v: usedV, u: effU, lv: r.lv, far: !!r.far, row: (s.n || 0) + 1 });
+      if (d.onStore) { try { d.onStore(s, k); } catch (e3) { } }
+      if (d.final && d.final.key === k) {
+        try { d.final.fn(s); logStep(s, 'finish', { k: k }); finishedNow = true; } catch (e2) { }
+      }
       if (d.row && !wasFull && keysDone(s, d.row.keys)) {
         var __snap = {};
         for (var __q = 0; __q < d.row.keys.length; __q++) { var __kk = d.row.keys[__q]; __snap[__kk] = { v: s.rec[__kk], u: s.units[__kk] }; }
         var ret = d.row.done(s);
         if (typeof ret === 'number') s.a = ret;
-        s.freeDone = s.freeDone || []; s.freeDone.push({ n: (s.n || 1), vals: __snap });
-        logStep(s, 'row', { n: s.n, keys: d.row.keys.join(',') });
-        for (var j = 0; j < d.row.keys.length; j++) delete s.freeV[d.row.keys[j]];
+        rowNum = (s.tab && s.tab.length) || (s.rows && s.rows.length) || s.n || 1;
+        s.freeDone = s.freeDone || []; s.freeDone.push({ n: rowNum, vals: __snap });
+        logStep(s, 'row', { n: rowNum, keys: d.row.keys.join(',') });
+        for (var j = 0; j < d.row.keys.length; j++) {
+          delete s.freeV[d.row.keys[j]];
+          delete s.freeDraft[d.row.keys[j]];
+        }
+        rowDoneNow = true;
       }
       if (d.doneKeys && keysDone(s, d.doneKeys) && d.markDone) {
         var __snap2 = {};
@@ -3126,11 +3365,13 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
         d.markDone(s);
         s.freeDone = s.freeDone || []; s.freeDone.push({ n: 1, vals: __snap2 });
         logStep(s, 'complete', {});
+        finishedNow = true;
       }
-      if (d.onStore) { try { d.onStore(s, k); } catch (e3) { } }
     }
-    try { labSfx(r.lv >= 1 ? 'ok' : 'wrong'); } catch (e) { }
     if (d.rerender) { try { d.rerender(); } catch (e) { try { window[d.panel](); } catch (e4) { } } }
+    if (rowDoneNow) d.toast('✅ القراءة رقم ' + rowNum + ' اتسجّلت في الجدول — جاهز للقراءة الجاية', 1, 3200);
+    else if (finishedNow) d.toast('🎉 خلصت التجربة بنجاح في المعمل الحر!', 1, 4200);
+    try { if (window.__saveSandboxState && SB_ID[i]) window.__saveSandboxState(SB_ID[i]); } catch (eSv) { }
   };
 
   /* ---------------- التغليف ---------------- */
@@ -3674,10 +3915,12 @@ function pdSubmit() {
       else if (wasRead) pdToast("✅ خلصت القراءات الخمسة — ارسم العلاقة في Excel", 1, 3500);
       if (s.ph === 2) pdToast("🎉 خلصت تماماً تجربة البندول البسيط!", 1, 4500);
     }
-function pdPlot() { const s = sbState.pendulum; s.plotted = true; pdSnd("ding"); pdPanel(); pdToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
+function pdPlot() { const s = sbState.pendulum; if (labIsFree() && s.tab.length < 2) return pdNo("📊 سجّل قراءتين على الأقل الأول عشان ترسم العلاقة"); s.plotted = true; pdSnd("ding"); pdPanel(); pdToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
 function pdTrend() {
       const s = sbState.pendulum;
+      if (labIsFree() && s.tab.length < 2) return pdNo("📈 سجّل قراءتين على الأقل الأول عشان تضيف خط الاتجاه");
       if (!labIsFree() && !s.plotted) return pdNo("ارسم النقط الأول");
+      if (labIsFree()) s.plotted = true;
       s.trend = true; pdSnd("ding"); pdPanel();
     }
 function pdAdvance(s) {
@@ -4226,15 +4469,15 @@ function spRestart(force) {
     }
 function spMass(m) {
       const s = sbState.spring;
-      if (s.ph > 1 || s.drag) return;
+      if ((!labIsFree() && s.ph > 1) || s.drag) return;
       if (!labIsFree() && m > 0 && s.ph === 0) return pdNo("⚖️ خلّي الكفة فاضية لحد ما تسجّل y₀");
-      if (m > 0 && s.used.includes(m)) return pdNo("الكتلة دي اتقاست قبل كده — اختار كتلة تانية");
+      if (!labIsFree() && m > 0 && s.used.includes(m)) return pdNo("الكتلة دي اتقاست قبل كده — اختار كتلة تانية");
       if (m === s.mass_g) return;
       const had = Object.keys(s.rec).length > 0;
       s.mass_g = m; s.vel = 0;
-      if (s.ph === 1) { ["y", "dy", "dym", "mkg", "F"].forEach(k => { delete s.rec[k]; delete s.units[k]; }); s.a = 0; s.draft = { v: "", u: "" }; }
+      if (!labIsFree() && s.ph === 1) { ["y", "dy", "dym", "mkg", "F"].forEach(k => { delete s.rec[k]; delete s.units[k]; }); s.a = 0; s.draft = { v: "", u: "" }; }
       pdSnd("tick");
-      if (had && s.ph === 1) pdToast("🔁 الكتلة اتغيّرت — سجّل قراءات القراءة دي من جديد", 1, 3000);
+      if (!labIsFree() && had && s.ph === 1) pdToast("🔁 الكتلة اتغيّرت — سجّل قراءات القراءة دي من جديد", 1, 3000);
       spPanel();
     }
 
@@ -4285,10 +4528,12 @@ function spSubmit() {
       else if (wasRead) pdToast("✅ خلصت القراءات الخمسة — ارسم العلاقة في Excel", 1, 3500);
       if (s.ph === 3) { pdSnd("ding"); pdToast("🎉 خلصت تماماً تجربة قانون هوك!", 1, 4500); }
     }
-function spPlot() { const s = sbState.spring; s.plotted = true; pdSnd("ding"); spPanel(); pdToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
+function spPlot() { const s = sbState.spring; if (labIsFree() && s.tab.length < 2) return pdNo("📊 سجّل قراءتين على الأقل الأول عشان ترسم العلاقة"); s.plotted = true; pdSnd("ding"); spPanel(); pdToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
 function spTrend() {
       const s = sbState.spring;
+      if (labIsFree() && s.tab.length < 2) return pdNo("📈 سجّل قراءتين على الأقل الأول عشان تضيف خط الاتجاه");
       if (!labIsFree() && !s.plotted) return pdNo("ارسم النقط الأول");
+      if (labIsFree()) s.plotted = true;
       s.trend = true; pdSnd("ding"); spPanel();
     }
 function spAdvance(s) {
@@ -4883,8 +5128,8 @@ function airSubmit() {
       else if (wasRead) airToast("✅ خلصت القراءات الخمسة — ارسم العلاقة في Excel", 1, 3500);
       if (s.ph === 2) airToast("🎉 اكتملت تجربة المسار الهوائي!", 1, 4500);
     }
-function airPlot() { const s = sbState.airtrack; if (!labIsFree() && s.tab.length !== AIR_N) return airNo("أكمل القراءات الخمس أولاً."); s.plotted = true; airSnd("ding"); airAdvance(s, false); airPanel(); airToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
-function airTrend() { const s = sbState.airtrack; if (!labIsFree() && !s.plotted) return airNo("ارسم النقط الأول"); s.trend = true; airSnd("ding"); airAdvance(s, false); airPanel(); }
+function airPlot() { const s = sbState.airtrack; if (labIsFree() && s.tab.length < 2) return airNo("📊 سجّل قراءتين على الأقل الأول عشان ترسم العلاقة"); if (!labIsFree() && s.tab.length !== AIR_N) return airNo("أكمل القراءات الخمس أولاً."); s.plotted = true; airSnd("ding"); airAdvance(s, false); airPanel(); airToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
+function airTrend() { const s = sbState.airtrack; if (labIsFree() && s.tab.length < 2) return airNo("📈 سجّل قراءتين على الأقل الأول عشان تضيف خط الاتجاه"); if (!labIsFree() && !s.plotted) return airNo("ارسم النقط الأول"); if (labIsFree()) s.plotted = true; s.trend = true; airSnd("ding"); airAdvance(s, false); airPanel(); }
 function airGraph(s) {
       const W = 380, H = 220, L = 52, R = 14, T = 18, B = 43, PW = W - L - R, PH = H - T - B;
       const nice = v => { const r = Math.max(v, 1e-9) / 5, m = Math.pow(10, Math.floor(Math.log10(r))); for (const k of [1, 2, 2.5, 5, 10]) if (k * m >= r - 1e-12) return k * m; return 10 * m; };
@@ -5406,6 +5651,7 @@ function viscDropBall(s, i) {
     }
 function viscPlot() {
       const s = sbState.viscosity;
+      if (labIsFree() && s.tab.length < 2) { viscToast("📊 سجّل كورتين على الأقل الأول عشان ترسم العلاقة", 0, 2600); return; }
       s.plotted = true;
       if (VISC_STEPS[s.a] && VISC_STEPS[s.a].btn && VISC_STEPS[s.a].btn.fn === "viscPlot()") s.a++;
       viscSfx("ding"); viscPanel();
@@ -5413,7 +5659,9 @@ function viscPlot() {
     }
 function viscTrend() {
       const s = sbState.viscosity;
+      if (labIsFree() && s.tab.length < 2) { viscToast("📈 سجّل كورتين على الأقل الأول عشان تضيف خط الاتجاه", 0, 2600); return; }
       if (!labIsFree() && !s.plotted) return viscToast("ارسم النقط الأول", 0, 2400);
+      if (labIsFree()) s.plotted = true;
       s.trend = true;
       if (VISC_STEPS[s.a] && VISC_STEPS[s.a].btn && VISC_STEPS[s.a].btn.fn === "viscTrend()") s.a++;
       viscSfx("ding"); viscPanel();
@@ -5807,8 +6055,9 @@ function shScreen(s) {
       return g.toFixed(2) + " g";
     }
 function shTf(s) {
-      const wc = s.water * SH.Cv + SH.mc * SH.Cc, mc = SH.metals[s.metal].m * SH.metals[s.metal].c;
-      const ideal = (wc * s.Ti + mc * s.Tmetal0) / (wc + mc);
+      const tm0 = isFinite(s.Tmetal0) ? s.Tmetal0 : (isFinite(s.metalT) ? s.metalT : SH.Tm);
+      const wc = (s.water || 0) * SH.Cv + SH.mc * SH.Cc, mc = SH.metals[s.metal].m * SH.metals[s.metal].c;
+      const ideal = (wc * s.Ti + mc * tm0) / (wc + mc);
       return s.Ti + (1 - (s.loss || 0)) * (ideal - s.Ti);
     }
 var shThTarget = s => s.th === "water" ? s.tempWater : (s.th === "heater" && s.metalPos === "heater") ? s.metalT : 25;
@@ -5964,7 +6213,7 @@ function shDrop(s, o, z) {
         if (!labIsFree() && (s.rec.mtot === undefined || s.rec.Tm === undefined)) return shNo("⛔ سجّل Tᵢ و Tₘ الأول وبعدين انقل المعدن");
         if (!labIsFree() && s.calPos !== "box") return shNo("المسعر لازم يكون في علبة العزل");
         if (!labIsFree() && s.metalT < s.rec.Tm - 0.5) return shNo("🥶 المعدن برد — رجّعه السخان على MAX لحد ما يسخن وانقله بسرعة");
-        Object.assign(s, { submerged: true, metalPos: "cal", Tmetal0: s.rec.Tm }); shSnd("ok");
+        Object.assign(s, { submerged: true, metalPos: "cal", Tmetal0: isFinite(s.rec.Tm) ? s.rec.Tm : (isFinite(s.metalT) ? s.metalT : SH.Tm) }); shSnd("ok");
       } else {
         s.metalPos = z; if (z === "heater") s.outT = 0; shSnd("ok");
       }
@@ -6451,8 +6700,8 @@ function expansionZero() {
       };
       sandboxExtraRaf = requestAnimationFrame(step);
     }
-function expansionPlot() { const s = sbState.expansion; s.plotted = true; expSnd("ding"); expAdvance(s); expansionPanel(); expToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
-function expansionTrend() { const s = sbState.expansion; if (!labIsFree() && !s.plotted) return expNo("ارسم النقط أولاً."); s.trend = true; expSnd("ding"); expAdvance(s); expansionPanel(); }
+function expansionPlot() { const s = sbState.expansion; if (labIsFree() && s.tab.length < 2) return expNo("📊 سجّل قراءتين على الأقل الأول عشان ترسم العلاقة"); s.plotted = true; expSnd("ding"); expAdvance(s); expansionPanel(); expToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
+function expansionTrend() { const s = sbState.expansion; if (labIsFree() && s.tab.length < 2) return expNo("📈 سجّل قراءتين على الأقل الأول عشان تضيف خط الاتجاه"); if (!labIsFree() && !s.plotted) return expNo("ارسم النقط أولاً."); if (labIsFree()) s.plotted = true; s.trend = true; expSnd("ding"); expAdvance(s); expansionPanel(); }
 function expArm() {
       const s = sbState.expansion;
       if (s.arm && s.arm.k === "restart" && Date.now() < s.arm.t) { s.arm = null; return true; }
@@ -7186,10 +7435,16 @@ function jouleMode(m) {
     }
 function jouleRh(dir) {
       const s = sbState.joule;
-      if (s.started) return jouNo("التيار اتثبّت أثناء التسخين.");
+      if (!labIsFree() && s.started) return jouNo("التيار اتثبّت أثناء التسخين.");
       if (!labIsFree() && (!s.ammIn || !s.voltIn)) return jouNo("وصّل المالتي ميتر الأول وبعدين اضبط التيار.");
       if (!labIsFree() && s.rec.I !== undefined) return jouNo("سجّلت التيار بالفعل — ما تغيّرهوش.");
       s.rh = jouClamp(s.rh + dir, 0, 9); jouSnd("tick");
+      if (labIsFree() && s.started) {
+        s.Ctot = (s.water || 80) * JOU.Cw + s.mc * JOU.Cc + JOU.S;
+        const P = jouI(s) * jouV(s), per = s.Ctot * s.Jeff / P; s.tp = []; let last = 0;
+        const lag = 95;
+        JOU.targets.forEach(k => { let tt = Math.round(lag + k * per); if (tt <= last + 10) tt = last + 10; s.tp.push(tt); last = tt; });
+      }
       jouAdvance(s); renderJouleVisual(); jouPanel();
     }
 function jouleStir() {
@@ -7220,7 +7475,14 @@ var jouMissingMsg = (what, list) => "⚠️ قبل ما " + what + " لسه نا
 function jouleStart() {
       const s = sbState.joule; if (s.ph !== 0) return;
       const A = jouCur(s);
-      if (s.started) return jouNo("التيار شغّال بالفعل — كمّل القراءات.");
+      if (s.started) {
+        if (labIsFree()) {
+          s.started = false; s.running = false; s.swOn = false; s.paused = false;
+          jouSnd("switch"); jouToast("🔌 تم إيقاف البطارية — تقدر تعدّل الأسلاك أو المقاومة براحتك.", 1, 2600);
+          renderJouleVisual(); jouPanel(); return;
+        }
+        return jouNo("التيار شغّال بالفعل — كمّل القراءات.");
+      }
       const miss = labIsFree() ? jouMissing(s).filter(m => !/^تسجيل/.test(m)) : jouMissing(s);
       if (!labIsFree() && miss.length) return jouNo(jouMissingMsg("تشغّل البطارية", miss));
       if (!labIsFree() && (!A || A.action !== "start")) return;
@@ -7250,8 +7512,8 @@ function jouleSw() {
       s.swOn = true; s.running = true; s.paused = false; s.sec = 0; jouSnd("switch");
       jouAdvance(s); renderJouleVisual(); jouPanel();
     }
-function joulePlot() { const s = sbState.joule; s.plotted = true; jouSnd("ding"); jouAdvance(s); jouPanel(); jouToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
-function jouleTrend() { const s = sbState.joule; if (!s.plotted) return jouNo("ارسم النقط أولاً."); s.trend = true; jouSnd("ding"); jouAdvance(s); jouPanel(); }
+function joulePlot() { const s = sbState.joule; if (labIsFree() && s.tab.length < 2) return jouNo("📊 سجّل قراءتين على الأقل الأول عشان ترسم العلاقة"); s.plotted = true; jouSnd("ding"); jouAdvance(s); jouPanel(); jouToast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
+function jouleTrend() { const s = sbState.joule; if (labIsFree() && s.tab.length < 2) return jouNo("📈 سجّل قراءتين على الأقل الأول عشان تضيف خط الاتجاه"); if (!labIsFree() && !s.plotted) return jouNo("ارسم النقط أولاً."); if (labIsFree()) s.plotted = true; s.trend = true; jouSnd("ding"); jouAdvance(s); jouPanel(); }
 function jouArm() {
       const s = sbState.joule;
       if (s.arm && s.arm.k === "restart" && Date.now() < s.arm.t) { s.arm = null; return true; }
@@ -7342,8 +7604,8 @@ function jouPanel() {
       const nShown = s.ph === 0 ? Math.min(s.n + 1, JOU.targets.length) : JOU.targets.length;
       const sheet = "<div class='shx-cell has'><small>القراءة رقم</small><b class='math-ltr'>" + nShown + " / " + JOU.targets.length + "</b></div>" + JOU_SHEET.map(cell).join("");
       let ctl = "";
-      if (s.ph === 0 && A.action === "rheo") ctl = "<div class='shx-head'><div><span class='shx-label'>🎚️ المقاومة المتغيرة:</span><button type='button' class='shx-btn' onclick='jouleRh(-1)'>− قلّل التيار</button> <button type='button' class='shx-btn' onclick='jouleRh(1)'>＋ زوّد التيار</button></div></div>";
-      else if (s.ph === 0 && s.started) ctl = "<div class='shx-head'><div><span class='shx-label'>⏱️ الساعة / 🌡️ الترمومتر:</span><b id='jouLive' class='math-ltr' style='color:#FDE68A'>" + jouClock(s.sec) + " • " + s.temp.toFixed(1) + "°C</b></div></div>";
+      if ((s.ph === 0 && A && A.action === "rheo") || (labIsFree() && s.ph < 2)) ctl += "<div class='shx-head'><div><span class='shx-label'>🎚️ المقاومة المتغيرة:</span><button type='button' class='shx-btn' onclick='jouleRh(-1)'>− قلّل التيار</button> <button type='button' class='shx-btn' onclick='jouleRh(1)'>＋ زوّد التيار</button></div></div>";
+      if (s.ph === 0 && s.started) ctl += "<div class='shx-head'><div><span class='shx-label'>⏱️ الساعة / 🌡️ الترمومتر:</span><b id='jouLive' class='math-ltr' style='color:#FDE68A'>" + jouClock(s.sec) + " • " + s.temp.toFixed(1) + "°C</b></div></div>";
       let body = "";
       if (!done) {
         let form = "";
@@ -7760,7 +8022,7 @@ function b8Expected(s, key) {
 function b8Tolerance(key, expected) {
       return ({ T: 0.15, L_cm: 0.0005, dp: 0.05, P: 600, V: expected * 0.015, invV: expected * 0.015, slope: Math.max(0.04, expected * 0.025), n: expected * 0.05, M: expected * 0.05 })[key] || 0;
     }
-function boyleCanAdjust(s) { if (labIsFree()) return (s.phase === 0 && s.valveOpen) || (s.phase === 1 && !s.valveOpen); return s.phase === 0 && s.a === 1 && s.valveOpen || s.phase === 1 && !s.valveOpen; }
+function boyleCanAdjust(s) { if (labIsFree()) return true; return s.phase === 0 && s.a === 1 && s.valveOpen || s.phase === 1 && !s.valveOpen; }
 function boyleSetL(newL) {
       const s = sbState.boyle;
       if (!boyleCanAdjust(s)) return;
@@ -7782,10 +8044,10 @@ function boyleToggleValve() {
       const s = sbState.boyle, A = b8Cur(s);
       if (labIsFree()) {
         if (s.valveOpen) {
-          if (Math.abs(s.L_cm - 10) > 0.01) return b8No("اضبط الحلقة السوداء السفلى على 10 cm الأول وبعدين أغلق الصمام.");
-          s.valveOpen = false; s.sealL = 10;
-        } else { s.valveOpen = true; s.L_cm = 10; }
-        b8Snd("switch"); b8Advance(s); renderBoyleSandbox(); boylePanel(); return;
+          s.valveOpen = false; s.sealL = s.L_cm;
+          if (s.phase === 0) s.phase = 1;
+        } else { s.valveOpen = true; }
+        b8Snd("switch"); renderBoyleSandbox(); boylePanel(); return;
       }
       if (A && A.action === "seal") {
         if (Math.abs(s.L_cm - 10) > 0.01) return b8No("اضبط الحلقة السوداء السفلى على 10 cm الأول وبعدين أغلق الصمام.");
@@ -7829,8 +8091,8 @@ function boyleSubmit() {
       if (isRow) b8Toast(s.phase === 1 ? "✅ القراءة " + s.n + " اتسجلت — حرّك المكبس لأي طول تاني" : "✅ خلصت القراءات الخمس — افتح الصمام لتفريغ الضغط", 1, 3200);
       else if (s.phase === 4) { b8Snd("ding"); b8Toast("🎉 خلصت تجربة قانون بويل!", 1, 4500); }
     }
-function boylePlot() { const s = sbState.boyle; s.plotted = true; b8Snd("ding"); b8Advance(s); boylePanel(); b8Toast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
-function boyleTrend() { const s = sbState.boyle; if (!labIsFree() && !s.plotted) return b8No("ارسم النقط أولاً."); s.trend = true; b8Snd("ding"); b8Advance(s); boylePanel(); }
+function boylePlot() { const s = sbState.boyle; if (labIsFree() && s.rows.length < 2) return b8No("📊 سجّل قراءتين على الأقل الأول عشان ترسم العلاقة"); s.plotted = true; b8Snd("ding"); b8Advance(s); boylePanel(); b8Toast("📊 تطبيق إكسل توضيحي مبسّط — للتطبيق الواقعي راجع «📊 شرح استخدام الإكسل» من قائمة الفيديوهات بالأعلى", 1, 4800); }
+function boyleTrend() { const s = sbState.boyle; if (labIsFree() && s.rows.length < 2) return b8No("📈 سجّل قراءتين على الأقل الأول عشان تضيف خط الاتجاه"); if (!labIsFree() && !s.plotted) return b8No("ارسم النقط أولاً."); if (labIsFree()) s.plotted = true; s.trend = true; b8Snd("ding"); b8Advance(s); boylePanel(); }
 function boyleRestart(force) {
       const s = sbState.boyle;
       if (!force && !(s.arm && Date.now() < s.arm)) {
